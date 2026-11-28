@@ -113,7 +113,7 @@ const bannerStyle = computed(() => {
       <slot />
     </div>
     <div v-else class="route-font">
-      <div>{{ title }}</div>
+      <h1 class="page-header__title">{{ title }}</h1>
       <p v-if="subtitle" class="page-header__subtitle">{{ subtitle }}</p>
     </div>
 
@@ -129,6 +129,14 @@ const bannerStyle = computed(() => {
 
 .page-header--tall .route-font {
   margin-bottom: 4.5rem;
+}
+
+.page-header__title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
 }
 
 .page-header__subtitle {
