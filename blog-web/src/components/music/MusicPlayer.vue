@@ -59,7 +59,7 @@ const currentIndex = computed(() => {
 const current = computed<Track | null>(() => tracks.value[currentIndex.value] ?? null)
 const progress = computed(() => (duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0))
 const empty = computed(() => loaded.value && tracks.value.length === 0)
-/** 加载到了曲目但实际取不到可播地址（多见于公益 Meting 实例解析不了 QQ 音乐） */
+/** 加载到了曲目但实际取不到可播地址（曲目受版权限制、实例临时异常等） */
 const unplayable = ref(false)
 const sourceLabel = computed(() =>
   site.musicServer === 'tencent' ? '在线歌单（QQ 音乐）' : '在线歌单（网易云）',
@@ -111,11 +111,7 @@ async function playAt(index: number): Promise<void> {
     if (failStreak >= 3) {
       failStreak = 0
       isPlaying.value = false
-      ElMessage.warning(
-        site.musicServer === 'tencent'
-          ? '该 Meting 实例暂时取不到 QQ 音乐的播放地址，可到后台把接口地址换成国内实例'
-          : '暂时没有可播放的音源',
-      )
+      ElMessage.warning('暂时取不到可播放地址：可能该曲目受版权限制，可换一首或稍后重试')
       return
     }
     await playAt((index + 1) % tracks.value.length)
@@ -371,11 +367,7 @@ onBeforeUnmount(() => {
 
             <p class="music-panel__source">来源：{{ sourceLabel }} · 共 {{ tracks.length }} 首</p>
             <p v-if="unplayable" class="music-panel__warn">
-              {{
-                site.musicServer === 'tencent'
-                  ? '当前 Meting 实例取不到 QQ 音乐的播放地址：可到后台把接口地址换成国内实例，或先切回网易云。'
-                  : '当前 Meting 实例暂时取不到播放地址，可稍后重试或更换接口地址。'
-              }}
+              暂时取不到可播放地址：可能该曲目受版权限制，可换一首或稍后重试。
             </p>
           </footer>
         </template>

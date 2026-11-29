@@ -41,7 +41,7 @@ export async function getPlaylistTracks(
   playlistId: string,
   apiBase: string = DEFAULT_METING_API,
 ): Promise<Track[]> {
-  const id = playlistId.trim()
+  const id = String(playlistId ?? '').trim()
   if (!id) return []
   const base = (apiBase || DEFAULT_METING_API).trim()
   try {

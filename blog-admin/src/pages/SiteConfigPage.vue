@@ -668,8 +668,7 @@ onMounted(load)
                   placeholder="例如 7011264345，取歌单链接里的数字"
                 />
                 <p class="mt-1 text-[12px] text-[var(--text-3)]">
-                  QQ 音乐歌单链接里 /playlist/ 或 ?id= 后面那串数字。注意：腾讯系播放地址需要国内网络解析，
-                  海外或部分公益 Meting 实例取不到可播直链，此时前台会提示「暂无可用音源」。
+                  QQ 音乐歌单链接里 /playlist/ 或 ?id= 后面那串数字。播放直链由腾讯服务器解析，少数 VIP 曲目可能不可播。
                 </p>
               </el-form-item>
               <el-form-item label="Meting 接口地址">
