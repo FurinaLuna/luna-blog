@@ -67,22 +67,34 @@ WEB_IMAGE=${web_image}
 EOF
 mv "$IMAGES_ENV.tmp" "$IMAGES_ENV"
 
-log "pulling: $api_image / $web_image"
 # GHCR may answer 403/denied for a freshly pushed tag while the package version
-# is still being propagated, so retry the pull with backoff before giving up.
-pull_attempt=1
-pull_max=6
-until docker compose --env-file "$COMPOSE_ENV" --env-file "$IMAGES_ENV" pull api web; do
-  if (( pull_attempt >= pull_max )); then
-    log "docker compose pull failed after ${pull_attempt} attempts (registry auth or propagation?)"
-    exit 1
+# is still being propagated. Tags are unique per build, so an image that already
+# exists locally is the right one: skip the pull for it and only retry what is missing.
+pull_one() {
+  local image="$1"
+  if docker image inspect "$image" >/dev/null 2>&1; then
+    log "image already present locally: $image"
+    return 0
   fi
-  delay=$(( pull_attempt * 10 ))
-  log "pull failed (attempt ${pull_attempt}/${pull_max}); retrying in ${delay}s"
-  sleep "$delay"
-  pull_attempt=$(( pull_attempt + 1 ))
-done
-log "images pulled (tag $TAG)"
+  local attempt=1
+  local max=6
+  until docker pull "$image"; do
+    if (( attempt >= max )); then
+      log "pull failed for $image after ${attempt} attempts (registry auth or propagation?)"
+      return 1
+    fi
+    local delay=$(( attempt * 10 ))
+    log "pull failed for $image (attempt ${attempt}/${max}); retrying in ${delay}s"
+    sleep "$delay"
+    attempt=$(( attempt + 1 ))
+  done
+  return 0
+}
+
+log "pulling: $api_image / $web_image"
+pull_one "$api_image" || exit 1
+pull_one "$web_image" || exit 1
+log "images ready (tag $TAG)"
 
 log "recreating api + web"
 docker compose --env-file "$COMPOSE_ENV" --env-file "$IMAGES_ENV" up -d api web
