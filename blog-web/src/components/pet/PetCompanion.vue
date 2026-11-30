@@ -70,6 +70,7 @@ async function stage(): Promise<void> {
       mobileDisplay: Boolean(site.config?.petMobile),
       dockedPosition: 'right',
       menus: { disable: true },
+      statusBar: { disable: true },
       tips: {
         idleTips: {
           interval: 45000,

@@ -884,3 +884,7 @@ ls -lh /var/www/luna-blog/backups | tail -n 5
 4. 本机 MySQL root 认证方式（影响 §2.3 是否需要 `sudo mysql`）。
 5. `blog-server/.env` 的完整变量集合（以 `src/config/index.js` 的 zod schema 为准）。
 6. MySQL 慢查询配置路径（`/etc/mysql/mysql.conf.d/` 在不同发行版/版本可能不同）。
+
+> 性能与缓存：`docker/nginx.conf` 为 `/uploads/live2d/` 单独开了一年的强缓存（`immutable`）并启用 `gzip_static`。
+> 因此提交模型时需要同时放一份 `furina.moc3.gz`（`gzip -9 -c furina.moc3 > furina.moc3.gz`），否则浏览器仍会下 15MB 原文件（功能正常，只是慢）。
+> 换模型后如果沿用同名文件，请改文件名或让用户强刷，避免旧缓存命中。
