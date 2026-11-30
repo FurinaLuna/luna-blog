@@ -134,6 +134,10 @@ const form = reactive<SiteConfig>({
   neteasePlaylistId: '',
   qqPlaylistId: '',
   musicApiBase: 'https://api.injahow.cn/meting/',
+  petEnabled: false,
+  petModelUrl: '',
+  petScale: 0.2,
+  petMobile: false,
   welcomeTitle: '欢迎～',
   welcomeName: '我的朋友',
   welcomeGreetings: [
@@ -195,6 +199,10 @@ function fillForm(data: SiteConfig): void {
   form.neteasePlaylistId = data.neteasePlaylistId ?? ''
   form.qqPlaylistId = data.qqPlaylistId ?? ''
   form.musicApiBase = data.musicApiBase ?? 'https://api.injahow.cn/meting/'
+  form.petEnabled = data.petEnabled ?? false
+  form.petModelUrl = data.petModelUrl ?? ''
+  form.petScale = typeof data.petScale === 'number' ? data.petScale : 0.2
+  form.petMobile = data.petMobile ?? false
   form.welcomeTitle = data.welcomeTitle ?? '欢迎～'
   form.welcomeName = data.welcomeName ?? '我的朋友'
   form.welcomeGreetings = (() => {
@@ -439,6 +447,10 @@ async function save(): Promise<void> {
   neteasePlaylistId: form.neteasePlaylistId.trim(),
   qqPlaylistId: form.qqPlaylistId.trim(),
   musicApiBase: form.musicApiBase.trim(),
+  petEnabled: form.petEnabled,
+  petModelUrl: form.petModelUrl.trim(),
+  petScale: form.petScale,
+  petMobile: form.petMobile,
   welcomeTitle: form.welcomeTitle.trim(),
     welcomeName: form.welcomeName.trim(),
     welcomeGreetings: form.welcomeGreetings.map((item: string) => item.trim()),
@@ -683,6 +695,30 @@ onMounted(load)
               </el-form-item>
               <el-form-item label="默认音量">
                 <el-slider v-model="form.musicVolume" :min="0" :max="1" :step="0.05" :format-tooltip="(v: number) => `${Math.round(v * 100)}%`" class="max-w-[420px]" />
+              </el-form-item>
+            </el-form>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane label="桌宠" name="pet">
+          <div class="max-w-[640px] pt-2">
+            <el-form label-position="top">
+              <el-form-item label="启用桌宠">
+                <el-switch v-model="form.petEnabled" />
+                <span class="ml-3 text-xs text-gray-400">开启后前台右下角会出现 Live2D 角色（首次加载约 16MB，会缓存）</span>
+              </el-form-item>
+              <el-form-item label="模型地址">
+                <el-input v-model="form.petModelUrl" placeholder="/uploads/live2d/furina/furina.model3.json" />
+                <div class="mt-1 text-xs text-gray-400">
+                  填 model3.json 的绝对路径或完整 URL；模型文件（.moc3 + 贴图）需先上传到服务器
+                </div>
+              </el-form-item>
+              <el-form-item label="显示大小">
+                <el-slider v-model="form.petScale" :min="0.05" :max="0.6" :step="0.01" class="max-w-[420px]" />
+                <span class="ml-3 text-xs text-gray-400">{{ Math.round(form.petScale * 100) }}%</span>
+              </el-form-item>
+              <el-form-item label="手机端显示">
+                <el-switch v-model="form.petMobile" />
+                <span class="ml-3 text-xs text-gray-400">默认关闭，手机流量有限，建议只保留桌面端</span>
               </el-form-item>
             </el-form>
           </div>

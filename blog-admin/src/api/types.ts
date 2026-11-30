@@ -386,6 +386,10 @@ export interface SiteConfig {
   neteasePlaylistId: string
   qqPlaylistId: string
   musicApiBase: string
+  petEnabled: boolean
+  petModelUrl: string
+  petScale: number
+  petMobile: boolean
   /** 站点图标（favicon），空 = 用内置 favicon.svg */
   favicon: string
   /** 后台登录页背景图，空 = 用内置蓝色波浪底图 */

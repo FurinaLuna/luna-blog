@@ -7,6 +7,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import BackToTop from '@/components/common/BackToTop.vue'
 import AnnouncementBall from '@/components/layout/AnnouncementBall.vue'
 import MusicPlayer from '@/components/music/MusicPlayer.vue'
+import PetCompanion from '@/components/pet/PetCompanion.vue'
 import { useSiteStore } from '@/stores/site'
 import { derivePageKey, PAGE_KEY_FALLBACK } from '@/utils/page-key'
 import { refreshPageMeta } from '@/utils/seo'
@@ -119,6 +120,7 @@ onMounted(() => {
     <AnnouncementBall />
     <MusicPlayer />
     <BackToTop />
+    <PetCompanion />
   </div>
 </template>
 

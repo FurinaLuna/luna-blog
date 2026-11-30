@@ -91,6 +91,11 @@ export const SITE_CONFIG_DEFAULTS = Object.freeze({
   neteasePlaylistId: '',
   qqPlaylistId: '',
   musicApiBase: 'https://api.injahow.cn/meting/',
+  /** Live2D 桌宠：总开关 / 模型地址 / 缩放 / 是否在移动端显示 */
+  petEnabled: false,
+  petModelUrl: '',
+  petScale: 0.2,
+  petMobile: false,
   welcomeTitle: '欢迎～',
   welcomeName: '我的朋友',
   welcomeGreetings: [
@@ -160,6 +165,10 @@ export const siteConfigSchema = z.object({
   neteasePlaylistId: z.string().trim().max(40).optional(),
   qqPlaylistId: z.string().trim().max(40).optional(),
   musicApiBase: z.string().trim().max(200).optional(),
+  petEnabled: z.boolean().optional(),
+  petModelUrl: z.string().trim().max(500).optional(),
+  petScale: z.number().min(0.05).max(1).optional(),
+  petMobile: z.boolean().optional(),
   welcomeTitle: z.string().trim().max(40).optional(),
   welcomeName: z.string().trim().max(20).optional(),
   welcomeGreetings: z.array(z.string().trim().max(120)).length(8).optional(),

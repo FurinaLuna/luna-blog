@@ -50,3 +50,6 @@ vue3-blog重写提示词.md
 # local scratch files
 rmsg*.txt
 *.tmp-token.txt
+
+# Live2D pet model assets (licensed artwork, kept out of the public repo)
+blog-web/public/live2d/

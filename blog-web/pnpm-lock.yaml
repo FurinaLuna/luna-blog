@@ -32,6 +32,9 @@ importers:
       md-editor-v3:
         specifier: 7.1.1
         version: 7.1.1(vue@3.5.46(typescript@7.0.2))
+      oh-my-live2d:
+        specifier: 0.19.3
+        version: 0.19.3
       pinia:
         specifier: 4.1.0
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@7.0.2)(vue@3.5.46(typescript@7.0.2))
@@ -1266,6 +1269,9 @@ packages:
 
   nostics@1.4.0:
     resolution: {integrity: sha512-WjXHOuNuzY3MPKOoCT2zL1Sa3cS2mOUe4o8F94JvBOH2cGfyNItbQmCb2pNHIxoodd5O+vtmmHq7PoSZVGgCHA==, tarball: https://registry.npmmirror.com/nostics/-/nostics-1.4.0.tgz}
+
+  oh-my-live2d@0.19.3:
+    resolution: {integrity: sha512-EWva8OUmcExIFIhqGkeiVPQt44RvYYFg+nmpkrZgQVQ+xofVFq4SDYAg5NcdK40HxyV4vORBJEg4OHIHP96MrA==, tarball: https://registry.npmmirror.com/oh-my-live2d/-/oh-my-live2d-0.19.3.tgz}
 
   path-browserify@1.0.1:
     resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==, tarball: https://registry.npmmirror.com/path-browserify/-/path-browserify-1.0.1.tgz}
@@ -2912,6 +2918,8 @@ snapshots:
   normalize-wheel-es@1.2.0: {}
 
   nostics@1.4.0: {}
+
+  oh-my-live2d@0.19.3: {}
 
   path-browserify@1.0.1: {}
 
