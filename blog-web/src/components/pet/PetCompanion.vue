@@ -771,76 +771,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 对话气泡：覆盖 oh-my-live2d 的默认样式（inline 样式需要 !important），并挂到舞台上方 */
-:global(#oml2d-tips) {
-  top: auto !important;
-  height: auto !important;
-  max-height: none !important;
-  bottom: calc(100% + 10px) !important;
-  left: 50% !important;
-  width: auto !important;
-  min-width: 150px !important;
-  max-width: 230px !important;
-  min-height: 0 !important;
-  padding: 10px 15px !important;
-  border-radius: 15px !important;
-  border: 1px solid rgb(255 255 255 / 62%) !important;
-  background: linear-gradient(155deg, rgb(88 176 252 / 96%), rgb(56 176 222 / 96%)) !important;
-  box-shadow:
-    0 10px 26px rgb(9 30 52 / 38%),
-    inset 0 1px 0 rgb(255 255 255 / 45%) !important;
-  color: #fff !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  line-height: 1.7 !important;
-  letter-spacing: 0.2px !important;
-  text-shadow: 0 1px 2px rgb(6 26 44 / 35%) !important;
-  backdrop-filter: blur(6px) !important;
-  filter: none !important;
-}
-
-:global(#oml2d-tips)::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -7px;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border-radius: 2px;
-  background: rgb(56 176 222 / 96%);
-  border-right: 1px solid rgb(255 255 255 / 62%);
-  border-bottom: 1px solid rgb(255 255 255 / 62%);
-  transform: rotate(45deg);
-}
-
-:global(#oml2d-tips-content) {
-  -webkit-line-clamp: 4 !important;
-}
-
-:global(#oml2d-tips[data-luna-theme='light']) {
-  background: linear-gradient(155deg, rgb(255 255 255 / 97%), rgb(236 246 255 / 97%)) !important;
-  border-color: rgb(88 176 252 / 40%) !important;
-  color: #16405f !important;
-  text-shadow: none !important;
-  box-shadow:
-    0 12px 28px rgb(32 78 120 / 18%),
-    inset 0 1px 0 #fff !important;
-}
-
-:global(#oml2d-tips[data-luna-theme='light'])::after {
-  background: rgb(250 253 255 / 97%);
-  border-color: rgb(88 176 252 / 40%);
-}
-
-@media (max-width: 767px) {
-  :global(#oml2d-tips) {
-    max-width: 190px !important;
-    padding: 8px 12px !important;
-    font-size: 12px !important;
-  }
-}
-
 .pet-fab {
   position: fixed;
   z-index: 2001;
@@ -962,5 +892,79 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
+}
+</style>
+
+<!-- 气泡属于 oh-my-live2d 生成的节点，scoped 里用 :global 会连伪元素一起编译坏，所以单独放一个非 scoped 的 style -->
+<style>
+#oml2d-tips {
+  top: auto !important;
+  bottom: calc(100% + 10px) !important;
+  left: 50% !important;
+  width: auto !important;
+  min-width: 150px !important;
+  max-width: 230px !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  padding: 10px 15px !important;
+  border-radius: 15px !important;
+  border: 1px solid rgb(255 255 255 / 62%) !important;
+  background: linear-gradient(155deg, rgb(88 176 252 / 96%), rgb(56 176 222 / 96%)) !important;
+  box-shadow:
+    0 10px 26px rgb(9 30 52 / 38%),
+    inset 0 1px 0 rgb(255 255 255 / 45%) !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.7 !important;
+  letter-spacing: 0.2px !important;
+  text-shadow: 0 1px 2px rgb(6 26 44 / 35%) !important;
+  backdrop-filter: blur(6px) !important;
+  filter: none !important;
+  transform: none !important;
+  overflow: visible !important;
+}
+
+#oml2d-tips::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: rgb(56 176 222 / 96%);
+  border-right: 1px solid rgb(255 255 255 / 62%);
+  border-bottom: 1px solid rgb(255 255 255 / 62%);
+  transform: rotate(45deg);
+}
+
+#oml2d-tips-content {
+  -webkit-line-clamp: 4 !important;
+}
+
+#oml2d-tips[data-luna-theme='light'] {
+  background: linear-gradient(155deg, rgb(255 255 255 / 97%), rgb(236 246 255 / 97%)) !important;
+  border-color: rgb(88 176 252 / 40%) !important;
+  color: #16405f !important;
+  text-shadow: none !important;
+  box-shadow:
+    0 12px 28px rgb(32 78 120 / 18%),
+    inset 0 1px 0 #fff !important;
+}
+
+#oml2d-tips[data-luna-theme='light']::after {
+  background: rgb(250 253 255 / 97%);
+  border-color: rgb(88 176 252 / 40%);
+}
+
+@media (max-width: 767px) {
+  #oml2d-tips {
+    max-width: 190px !important;
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
 }
 </style>
