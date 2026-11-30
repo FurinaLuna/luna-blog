@@ -53,6 +53,62 @@ const STATE_PARAMS: Record<string, string> = {
 
 const ALL_STATES = Object.keys(STATE_PARAMS)
 
+/** 菜单里显示的表情名 */
+const STATE_LABELS: Record<string, string> = {
+  star: '星星眼',
+  heart: '比心',
+  tearful: '委屈',
+  take: '生气',
+  speechless: '无语',
+  smile: '微笑',
+}
+
+const ROTATE_KEY = 'luna-pet-rotate'
+
+const rotateOn = ref(site.config?.petStateRotate !== false)
+
+function readRotateOverride(): boolean | null {
+  try {
+    const raw = window.localStorage.getItem(ROTATE_KEY)
+    if (raw === '1') return true
+    if (raw === '0') return false
+  } catch {
+    /* ignore */
+  }
+  return null
+}
+
+function rotationEnabled(): boolean {
+  const override = readRotateOverride()
+  if (override !== null) return override
+  return site.config?.petStateRotate !== false
+}
+
+/** 菜单里点某个表情：立刻摆一个，并记住访客自己的轮换开关 */
+function triggerState(key: string): void {
+  const model = petModel()
+  const id = STATE_PARAMS[key]
+  if (!model || !id) return
+  const core = model.internalModel.coreModel
+  if (activeExpression) {
+    for (const old of activeExpression.ids) setParam(core, old, 0)
+  }
+  setParam(core, id, 1)
+  activeExpression = { ids: [id], until: performance.now() + 2600 }
+}
+
+function toggleRotate(): void {
+  const next = !rotateOn.value
+  rotateOn.value = next
+  try {
+    window.localStorage.setItem(ROTATE_KEY, next ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+  if (next) startRotation()
+  else stopRotation()
+}
+
 function enabledStates(): string[] {
   const list = site.config?.petStates
   if (!Array.isArray(list)) return ALL_STATES
@@ -151,6 +207,7 @@ function tickAlive(now: number): void {
       if (t >= 1) blinkStart = 0
     }
     syncTipsTheme()
+    placeMenu()
     resetExpression(now)
   }
   aliveFrame = window.requestAnimationFrame(tickAlive)
@@ -161,7 +218,7 @@ let rotateTimer: number | null = null
 /** 空闲时按后台设定的间隔自己换表情，让她看起来「有情绪」 */
 function startRotation(): void {
   stopRotation()
-  if (site.config?.petStateRotate === false) return
+  if (!rotationEnabled()) return
   const interval = Math.min(600, Math.max(30, Number(site.config?.petStateInterval) || 120))
   rotateTimer = window.setInterval(() => {
     if (document.hidden || dragging) return
@@ -310,10 +367,16 @@ function applyOutfit(core: PetCoreModel): void {
   setParam(core, 'ParamObj_Ear_CatEar', o.catEar ? 1 : 0)
 }
 
-function placeMenu(): void {
+let lastStageKey = ''
+
+/** 按钮与菜单跟随舞台（拖动、窗口缩放、舞台重建都会重新定位） */
+function placeMenu(force = false): void {
   const stage = findStage()
   if (!stage) return
   const box = stage.getBoundingClientRect()
+  const key = [box.left, box.top, box.width, box.height].map((n) => Math.round(n)).join(',')
+  if (!force && key === lastStageKey) return
+  lastStageKey = key
   const fabSize = 30
   // 按钮挂在舞台外侧（左右都行），始终跟着她走；两边都贴边时退回内侧
   const leftX = box.left - fabSize - 6
@@ -324,7 +387,7 @@ function placeMenu(): void {
     y: Math.min(Math.max(8, box.top + 4), window.innerHeight - fabSize - 8),
   }
   const menuW = 216
-  const menuH = 262
+  const menuH = 436
   const openLeft = fabPos.value.x > window.innerWidth / 2
   let mx = openLeft ? fabPos.value.x - menuW - 8 : fabPos.value.x + fabSize + 8
   mx = Math.min(Math.max(8, mx), window.innerWidth - menuW - 8)
@@ -335,7 +398,7 @@ function placeMenu(): void {
 
 function toggleMenu(): void {
   menuOpen.value = !menuOpen.value
-  if (menuOpen.value) placeMenu()
+  if (menuOpen.value) placeMenu(true)
 }
 
 function pickBase(base: 'bubble' | 'table'): void {
@@ -594,6 +657,7 @@ function watchStageReady(): void {
       if (site.config?.petDraggable !== false) enableDrag()
       petReady.value = true
       outfit.value = readOutfit()
+      rotateOn.value = rotationEnabled()
       placeMenu()
       syncStage()
       startAlive()
@@ -754,6 +818,25 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
+      <div class="pet-menu__label pet-menu__label--block">表情</div>
+      <div class="pet-menu__chips">
+        <button
+          v-for="key in enabledStates()"
+          :key="key"
+          class="pet-menu__chip"
+          @click="triggerState(key)"
+        >
+          {{ STATE_LABELS[key] ?? key }}
+        </button>
+      </div>
+
+      <div class="pet-menu__row">
+        <span class="pet-menu__label">自动轮换</span>
+        <button class="pet-menu__chip" :class="{ 'is-on': rotateOn }" @click="toggleRotate">
+          {{ rotateOn ? '开' : '关' }}
+        </button>
+      </div>
+
       <div class="pet-menu__row pet-menu__row--top">
         <span class="pet-menu__label">猫耳</span>
         <button
@@ -765,7 +848,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <p class="pet-menu__hint">装扮只保存在你的浏览器里</p>
+      <p class="pet-menu__hint">设置只保存在你的浏览器里</p>
     </div>
   </Transition>
 </template>
