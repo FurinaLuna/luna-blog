@@ -9,17 +9,26 @@ import { useSiteStore } from '@/stores/site'
  * - 首次加载较慢，右下角给一个「正在赶来」的小提示，加载完自动消失
  * - 台词支持 {self}（自称）与 {user}（访客称呼）占位符，由后台站点配置决定
  * - 可拖动：位置存 localStorage（每个访客各自记住），后台可关闭拖动
+ * - oh-my-live2d 会在加载过程中重建舞台节点，所以拖动用文档级事件委托，定位用 MutationObserver 跟随
  */
 const site = useSiteStore()
 
 const READY_KEY = 'luna-pet-ready'
 const POS_KEY = 'luna-pet-pos'
+const MARGIN = 8
+
 const showLoading = ref(false)
-const loadingText = computed(() => `${(site.config?.petSelfName ?? '').trim() || '芙芙'}正在赶来…（首次加载约 16MB，之后会缓存）`)
+const loadingText = computed(
+  () =>
+    `${(site.config?.petSelfName ?? '').trim() || '芙芙'}正在赶来…（首次加载约 16MB，之后会缓存）`,
+)
 
 let staged = false
 let stageScheduled = false
 let tipTimer: number | null = null
+let readyTimer: number | null = null
+let syncTimer: number | null = null
+let observer: MutationObserver | null = null
 
 const DEFAULT_TIPS = [
   '今天也要开心哦～',
@@ -106,15 +115,23 @@ function savePos(x: number, y: number): void {
 function findStage(): HTMLElement | null {
   const stage = document.querySelector<HTMLElement>('#oml2d-stage')
   if (stage) return stage
-  const canvas = document.querySelector<HTMLCanvasElement>('#oml2d-canvas, canvas')
+  const canvas = document.querySelector<HTMLCanvasElement>('#oml2d-canvas')
   return canvas?.parentElement ?? null
 }
 
-function clamp(x: number, y: number, w: number, h: number): { x: number; y: number } {
-  const margin = 8
+function stageBox(stage: HTMLElement): { width: number; height: number } {
   return {
-    x: Math.min(Math.max(margin, x), Math.max(margin, window.innerWidth - w - margin)),
-    y: Math.min(Math.max(margin, y), Math.max(margin, window.innerHeight - h - margin)),
+    width: stage.offsetWidth || Math.round(stage.getBoundingClientRect().width) || 400,
+    height: stage.offsetHeight || Math.round(stage.getBoundingClientRect().height) || 440,
+  }
+}
+
+function clamp(x: number, y: number, width: number, height: number): { x: number; y: number } {
+  const maxX = Math.max(MARGIN, window.innerWidth - width - MARGIN)
+  const maxY = Math.max(MARGIN, window.innerHeight - height - MARGIN)
+  return {
+    x: Math.min(Math.max(x, MARGIN), maxX),
+    y: Math.min(Math.max(y, MARGIN), maxY),
   }
 }
 
@@ -129,70 +146,102 @@ function place(stage: HTMLElement, x: number, y: number): void {
   stage.style.zIndex = '1900'
 }
 
-/** 位置：优先访客拖动过的位置，否则按后台配置的停靠方向计算 */
-function applyInitialPosition(stage: HTMLElement): void {
-  const box = stage.getBoundingClientRect()
+/** 目标位置：访客拖过的位置优先，否则按后台配置的停靠方向贴边 */
+function desiredPos(stage: HTMLElement): { x: number; y: number } {
+  const { width, height } = stageBox(stage)
   const saved = readPos()
-  if (saved) {
-    const next = clamp(saved.x, saved.y, box.width, box.height)
-    place(stage, next.x, next.y)
-    return
-  }
+  if (saved) return clamp(saved.x, saved.y, width, height)
   const dock = site.config?.petDock === 'left' ? 'left' : 'right'
-  const y = window.innerHeight - box.height - 8
-  const x = dock === 'left' ? 8 : window.innerWidth - box.width - 16
-  const next = clamp(x, y, box.width, box.height)
+  const y = window.innerHeight - height - MARGIN
+  const x = dock === 'left' ? MARGIN : window.innerWidth - width - MARGIN * 2
+  return clamp(x, y, width, height)
+}
+
+function syncStage(): void {
+  const stage = findStage()
+  if (!stage || dragging) return
+  const canvas = stage.querySelector<HTMLCanvasElement>('canvas')
+  if (!canvas || canvas.width === 0) return
+  const next = desiredPos(stage)
   place(stage, next.x, next.y)
 }
 
-function enableDrag(stage: HTMLElement): void {
-  if (stage.dataset.petDrag === '1') return
-  stage.dataset.petDrag = '1'
-  stage.style.touchAction = 'none'
+function scheduleSync(): void {
+  if (syncTimer !== null) return
+  syncTimer = window.setTimeout(() => {
+    syncTimer = null
+    syncStage()
+  }, 120)
+}
 
-  let dragging = false
-  let moved = false
-  let startX = 0
-  let startY = 0
-  let originX = 0
-  let originY = 0
+let dragging = false
+let moved = false
+let startX = 0
+let startY = 0
+let originX = 0
+let originY = 0
+let dragStage: HTMLElement | null = null
+let listenersBound = false
 
-  stage.addEventListener('pointerdown', (event: PointerEvent) => {
-    if (event.button !== 0) return
-    const box = stage.getBoundingClientRect()
-    dragging = true
-    moved = false
-    startX = event.clientX
-    startY = event.clientY
-    originX = box.left
-    originY = box.top
-    stage.style.cursor = 'grabbing'
-    stage.setPointerCapture(event.pointerId)
-  })
+function onPointerDown(event: PointerEvent): void {
+  if (event.button !== 0) return
+  const target = event.target as Element | null
+  const stage = target?.closest?.('#oml2d-stage') as HTMLElement | null
+  if (!stage) return
+  dragStage = stage
+  dragging = true
+  moved = false
+  startX = event.clientX
+  startY = event.clientY
+  const box = stage.getBoundingClientRect()
+  originX = box.left
+  originY = box.top
+  stage.style.cursor = 'grabbing'
+}
 
-  stage.addEventListener('pointermove', (event: PointerEvent) => {
-    if (!dragging) return
-    const dx = event.clientX - startX
-    const dy = event.clientY - startY
-    if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
-    moved = true
-    const box = stage.getBoundingClientRect()
-    const next = clamp(originX + dx, originY + dy, box.width, box.height)
-    place(stage, next.x, next.y)
-    event.preventDefault()
-  })
+function onPointerMove(event: PointerEvent): void {
+  if (!dragging || !dragStage) return
+  const dx = event.clientX - startX
+  const dy = event.clientY - startY
+  if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+  moved = true
+  const { width, height } = stageBox(dragStage)
+  const next = clamp(originX + dx, originY + dy, width, height)
+  place(dragStage, next.x, next.y)
+  event.preventDefault()
+}
 
-  const finish = (): void => {
-    if (!dragging) return
-    dragging = false
-    stage.style.cursor = 'grab'
-    const box = stage.getBoundingClientRect()
-    if (moved) savePos(box.left, box.top)
+function onPointerUp(): void {
+  if (!dragging) return
+  dragging = false
+  if (dragStage) {
+    dragStage.style.cursor = 'grab'
+    if (moved) {
+      const box = dragStage.getBoundingClientRect()
+      savePos(box.left, box.top)
+    }
   }
+  dragStage = null
+}
 
-  stage.addEventListener('pointerup', finish)
-  stage.addEventListener('pointercancel', finish)
-  stage.style.cursor = 'grab'
+function enableDrag(): void {
+  if (listenersBound) return
+  listenersBound = true
+  document.addEventListener('pointerdown', onPointerDown, true)
+  document.addEventListener('pointermove', onPointerMove, true)
+  document.addEventListener('pointerup', onPointerUp, true)
+  document.addEventListener('pointercancel', onPointerUp, true)
+}
+
+function disableDrag(): void {
+  if (!listenersBound) return
+  listenersBound = false
+  document.removeEventListener('pointerdown', onPointerDown, true)
+  document.removeEventListener('pointermove', onPointerMove, true)
+  document.removeEventListener('pointerup', onPointerUp, true)
+  document.removeEventListener('pointercancel', onPointerUp, true)
+  dragging = false
+  dragStage = null
 }
 
 /** 轮询舞台 canvas：尺寸就绪说明模型已经开始渲染 */
@@ -208,17 +257,15 @@ function watchStageReady(): void {
       } catch {
         /* ignore */
       }
-      if (site.config?.petDraggable !== false) {
-        applyInitialPosition(stage)
-        enableDrag(stage)
-      }
+      if (site.config?.petDraggable !== false) enableDrag()
+      syncStage()
       return
     }
     if (Date.now() > deadline) {
       stopTip()
       return
     }
-    tipTimer = window.setTimeout(tick, 800)
+    readyTimer = window.setTimeout(tick, 800)
   }
   tick()
 }
@@ -242,16 +289,7 @@ async function stage(): Promise<void> {
           message: idleMessages(),
         },
         welcomeTips: {
-          message: {
-            daybreak: welcomeMessages().daybreak,
-            morning: welcomeMessages().morning,
-            noon: welcomeMessages().noon,
-            afternoon: welcomeMessages().afternoon,
-            dusk: welcomeMessages().dusk,
-            night: welcomeMessages().night,
-            lateNight: welcomeMessages().lateNight,
-            weeHours: welcomeMessages().weeHours,
-          },
+          message: welcomeMessages(),
         },
       },
     })
@@ -281,16 +319,18 @@ function schedule(): void {
 }
 
 function onResize(): void {
-  const stage = findStage()
-  if (!stage || site.config?.petDraggable === false) return
-  const box = stage.getBoundingClientRect()
-  const next = clamp(box.left, box.top, box.width, box.height)
-  place(stage, next.x, next.y)
+  syncStage()
 }
 
 onMounted(() => {
   schedule()
   window.addEventListener('resize', onResize)
+  observer = new MutationObserver(() => {
+    if (!staged) return
+    if (site.config?.petDraggable === false) disableDrag()
+    scheduleSync()
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
   watch(
     () => [site.config?.petEnabled, site.config?.petModelUrl] as const,
     () => schedule(),
@@ -299,7 +339,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopTip()
+  if (readyTimer !== null) window.clearTimeout(readyTimer)
+  if (syncTimer !== null) window.clearTimeout(syncTimer)
+  observer?.disconnect()
+  observer = null
   window.removeEventListener('resize', onResize)
+  disableDrag()
 })
 </script>
 
