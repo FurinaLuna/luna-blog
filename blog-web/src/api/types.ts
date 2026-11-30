@@ -349,6 +349,9 @@ export interface SiteConfig {
   petStates?: string[]
   petStateRotate?: boolean
   petStateInterval?: number
+  petOutfitBase?: 'bubble' | 'table'
+  petOutfitItem?: string
+  petOutfitCatEar?: boolean
   /** 文章默认封面（文章自身没有封面时使用），空 = 用渐变占位 */
   defaultCover?: string
   /** 页面横幅遮罩深度 0-80（越大越暗），默认 28 */

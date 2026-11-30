@@ -146,6 +146,9 @@ const form = reactive<SiteConfig>({
   petStates: ['star', 'heart', 'tearful', 'take', 'speechless', 'smile'] as string[],
   petStateRotate: true,
   petStateInterval: 120,
+  petOutfitBase: 'bubble' as 'bubble' | 'table',
+  petOutfitItem: 'none',
+  petOutfitCatEar: false,
   welcomeTitle: '欢迎～',
   welcomeName: '我的朋友',
   welcomeGreetings: [
@@ -219,6 +222,9 @@ function fillForm(data: SiteConfig): void {
   form.petStates = Array.isArray(data.petStates) && data.petStates.length ? [...data.petStates] : ['star', 'heart', 'tearful', 'take', 'speechless', 'smile']
   form.petStateRotate = data.petStateRotate ?? true
   form.petStateInterval = typeof data.petStateInterval === 'number' ? data.petStateInterval : 120
+  form.petOutfitBase = data.petOutfitBase === 'table' ? 'table' : 'bubble'
+  form.petOutfitItem = typeof data.petOutfitItem === 'string' && data.petOutfitItem ? data.petOutfitItem : 'none'
+  form.petOutfitCatEar = data.petOutfitCatEar === true
   form.welcomeTitle = data.welcomeTitle ?? '欢迎～'
   form.welcomeName = data.welcomeName ?? '我的朋友'
   form.welcomeGreetings = (() => {
@@ -475,6 +481,9 @@ async function save(): Promise<void> {
   petStates: form.petStates,
   petStateRotate: form.petStateRotate,
   petStateInterval: form.petStateInterval,
+  petOutfitBase: form.petOutfitBase,
+  petOutfitItem: form.petOutfitItem,
+  petOutfitCatEar: form.petOutfitCatEar,
   welcomeTitle: form.welcomeTitle.trim(),
     welcomeName: form.welcomeName.trim(),
     welcomeGreetings: form.welcomeGreetings.map((item: string) => item.trim()),
@@ -803,6 +812,35 @@ onMounted(load)
                 <span class="ml-3 text-xs text-gray-400">{{ form.petStateInterval }} 秒</span>
               </el-form-item>
             </el-form>
+
+            <div class="mt-6 max-w-[560px] rounded-lg border p-4" style="border-color: var(--border); background: var(--bg-soft)">
+              <div class="mb-3 text-[13px] font-semibold text-[var(--text)]">默认装扮（访客可以自己改）</div>
+              <el-form label-position="top">
+                <el-form-item label="默认底座">
+                  <el-radio-group v-model="form.petOutfitBase">
+                    <el-radio-button value="bubble">水泡</el-radio-button>
+                    <el-radio-button value="table">水面桌</el-radio-button>
+                  </el-radio-group>
+                </el-form-item>
+                <el-form-item label="水面上摆什么" :class="{ 'is-disabled': form.petOutfitBase !== 'table' }">
+                  <el-select v-model="form.petOutfitItem" :disabled="form.petOutfitBase !== 'table'" class="max-w-[220px]">
+                    <el-option label="不放" value="none" />
+                    <el-option label="小鸭子" value="duck" />
+                    <el-option label="水神瞳" value="oculii" />
+                    <el-option label="史莱姆" value="slim" />
+                    <el-option label="纠缠之源" value="rough" />
+                    <el-option label="小海马" value="hippocampi" />
+                  </el-select>
+                  <span class="ml-3 text-xs text-gray-400">只有选「水面桌」时生效</span>
+                </el-form-item>
+                <el-form-item label="默认戴猫耳">
+                  <el-switch v-model="form.petOutfitCatEar" />
+                </el-form-item>
+              </el-form>
+              <div class="text-xs text-gray-400">
+                这里是「新访客第一次看到的默认装扮」；访客在桌宠旁的 🎀 菜单里改过之后，以访客自己保存的为准
+              </div>
+            </div>
           </div>
         </el-tab-pane>
         <el-tab-pane label="首页 Hero" name="hero">

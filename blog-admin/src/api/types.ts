@@ -398,6 +398,9 @@ export interface SiteConfig {
   petStates: string[]
   petStateRotate: boolean
   petStateInterval: number
+  petOutfitBase: 'bubble' | 'table'
+  petOutfitItem: string
+  petOutfitCatEar: boolean
   /** 站点图标（favicon），空 = 用内置 favicon.svg */
   favicon: string
   /** 后台登录页背景图，空 = 用内置蓝色波浪底图 */

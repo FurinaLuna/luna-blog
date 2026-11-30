@@ -267,18 +267,29 @@ const petReady = ref(false)
 const fabPos = ref({ x: 0, y: 0 })
 const menuPos = ref({ x: 0, y: 0 })
 
+function adminOutfit(): OutfitState {
+  const cfg = site.config
+  const item = typeof cfg?.petOutfitItem === 'string' ? cfg.petOutfitItem : 'none'
+  return {
+    base: cfg?.petOutfitBase === 'table' ? 'table' : 'bubble',
+    item: TABLE_ITEMS.some((it) => it.key === item) ? item : 'none',
+    catEar: cfg?.petOutfitCatEar === true,
+  }
+}
+
 function readOutfit(): OutfitState {
+  const fallback = adminOutfit()
   try {
     const raw = window.localStorage.getItem(OUTFIT_KEY)
-    if (!raw) return { ...DEFAULT_OUTFIT }
+    if (!raw) return fallback
     const parsed = JSON.parse(raw) as Partial<OutfitState>
     return {
-      base: parsed.base === 'table' ? 'table' : 'bubble',
-      item: TABLE_ITEMS.some((it) => it.key === parsed.item) ? String(parsed.item) : 'none',
-      catEar: parsed.catEar === true,
+      base: parsed.base === 'table' ? 'table' : parsed.base === 'bubble' ? 'bubble' : fallback.base,
+      item: TABLE_ITEMS.some((it) => it.key === parsed.item) ? String(parsed.item) : fallback.item,
+      catEar: typeof parsed.catEar === 'boolean' ? parsed.catEar : fallback.catEar,
     }
   } catch {
-    return { ...DEFAULT_OUTFIT }
+    return fallback
   }
 }
 
@@ -763,6 +774,8 @@ onBeforeUnmount(() => {
 /* 对话气泡：覆盖 oh-my-live2d 的默认样式（inline 样式需要 !important），并挂到舞台上方 */
 :global(#oml2d-tips) {
   top: auto !important;
+  height: auto !important;
+  max-height: none !important;
   bottom: calc(100% + 10px) !important;
   left: 50% !important;
   width: auto !important;
