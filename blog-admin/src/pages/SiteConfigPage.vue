@@ -138,6 +138,11 @@ const form = reactive<SiteConfig>({
   petModelUrl: '',
   petScale: 0.2,
   petMobile: false,
+  petSelfName: '芙芙',
+  petUserTitle: '你',
+  petTips: '',
+  petDock: 'right' as 'left' | 'right',
+  petDraggable: true,
   welcomeTitle: '欢迎～',
   welcomeName: '我的朋友',
   welcomeGreetings: [
@@ -203,6 +208,11 @@ function fillForm(data: SiteConfig): void {
   form.petModelUrl = data.petModelUrl ?? ''
   form.petScale = typeof data.petScale === 'number' ? data.petScale : 0.2
   form.petMobile = data.petMobile ?? false
+  form.petSelfName = data.petSelfName ?? '芙芙'
+  form.petUserTitle = data.petUserTitle ?? '你'
+  form.petTips = data.petTips ?? ''
+  form.petDock = data.petDock === 'left' ? 'left' : 'right'
+  form.petDraggable = data.petDraggable ?? true
   form.welcomeTitle = data.welcomeTitle ?? '欢迎～'
   form.welcomeName = data.welcomeName ?? '我的朋友'
   form.welcomeGreetings = (() => {
@@ -451,6 +461,11 @@ async function save(): Promise<void> {
   petModelUrl: form.petModelUrl.trim(),
   petScale: form.petScale,
   petMobile: form.petMobile,
+  petSelfName: form.petSelfName.trim(),
+  petUserTitle: form.petUserTitle.trim(),
+  petTips: form.petTips.trim(),
+  petDock: form.petDock,
+  petDraggable: form.petDraggable,
   welcomeTitle: form.welcomeTitle.trim(),
     welcomeName: form.welcomeName.trim(),
     welcomeGreetings: form.welcomeGreetings.map((item: string) => item.trim()),
@@ -711,6 +726,36 @@ onMounted(load)
                 <div class="mt-1 text-xs text-gray-400">
                   填 model3.json 的绝对路径或完整 URL；模型文件（.moc3 + 贴图）需先上传到服务器
                 </div>
+              </el-form-item>
+              <el-form-item label="名字 / 自称">
+                <el-input v-model="form.petSelfName" maxlength="20" placeholder="芙芙" class="max-w-[280px]" />
+                <span class="ml-3 text-xs text-gray-400">台词里用 {self} 引用</span>
+              </el-form-item>
+              <el-form-item label="怎么称呼访客">
+                <el-input v-model="form.petUserTitle" maxlength="20" placeholder="你 / 旅行者" class="max-w-[280px]" />
+                <span class="ml-3 text-xs text-gray-400">台词里用 {user} 引用</span>
+              </el-form-item>
+              <el-form-item label="空闲台词（每行一句）">
+                <el-input
+                  v-model="form.petTips"
+                  type="textarea"
+                  :rows="4"
+                  maxlength="600"
+                  show-word-limit
+                  placeholder="今天也要开心哦～ / 写代码累了，就抬头看看水吧 / {user}，要一起去看歌剧吗？"
+                />
+                <div class="mt-1 text-xs text-gray-400">留空使用默认台词；支持占位符 {self} 与 {user}</div>
+              </el-form-item>
+              <el-form-item label="默认停靠">
+                <el-radio-group v-model="form.petDock">
+                  <el-radio-button value="right">右侧</el-radio-button>
+                  <el-radio-button value="left">左侧</el-radio-button>
+                </el-radio-group>
+                <span class="ml-3 text-xs text-gray-400">访客拖动过则以访客保存的位置为准</span>
+              </el-form-item>
+              <el-form-item label="允许拖动">
+                <el-switch v-model="form.petDraggable" />
+                <span class="ml-3 text-xs text-gray-400">开启后访客可把桌宠拖到任意位置，位置记在访客浏览器</span>
               </el-form-item>
               <el-form-item label="显示大小">
                 <el-slider v-model="form.petScale" :min="0.05" :max="0.6" :step="0.01" class="max-w-[420px]" />

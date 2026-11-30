@@ -186,6 +186,8 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 - 前端懒加载：首屏空闲约 2 秒后才 `import("oh-my-live2d")` 并拉取模型；`/uploads` 长缓存，第二次访问不会再下载 16MB。
 - 临时关闭：后台把「启用桌宠」关掉并保存即可，不需要重新发布。
 - 换模型：把新模型文件覆盖到 `data/uploads/live2d/furina/`（目录 755、文件 644、属主 `luna-blog`），保持 `furina.model3.json` 这个入口文件名不变。
+- 访客拖动：前台允许拖动（后台「桌宠」tab 的「允许拖动」可关）。位置只存在访客浏览器 `localStorage['luna-pet-pos']`，不落库，清缓存即复位；后台改「默认停靠」只影响没拖过的访客。
+- 定制项：自称 `petSelfName`、对访客的称呼 `petUserTitle`、空闲台词 `petTips`（多行；`{self}`/`{user}` 占位符；留空用内置四句）、默认停靠 `petDock`（right/left）、允许拖动 `petDraggable`。
 
 ## 1. 架构与路径总览
 
