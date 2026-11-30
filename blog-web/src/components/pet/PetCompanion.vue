@@ -435,7 +435,7 @@ async function stage(): Promise<void> {
   try {
     const { loadOml2d } = await import('oh-my-live2d')
     instRef = loadOml2d({
-      models: [{ path: url, scale, position: [0, 40], volume: 0 }],
+      models: [{ path: url, scale, position: [0, 0], volume: 0 }],
       mobileDisplay: Boolean(site.config?.petMobile),
       dockedPosition: site.config?.petDock === 'left' ? 'left' : 'right',
       menus: { disable: true },
