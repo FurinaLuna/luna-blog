@@ -136,6 +136,7 @@ function tickAlive(now: number): void {
     setParam(core, 'EyeBallX', pointerSmoothX * 0.9)
     setParam(core, 'EyeBallY', pointerSmoothY * -0.7)
     setParam(core, 'ParamBreath', (Math.sin(now / 1300) + 1) / 2)
+    applyOutfit(core)
 
     if (nextBlinkAt === 0) nextBlinkAt = now + 2200
     if (now >= nextBlinkAt && blinkStart === 0) {
@@ -238,6 +239,114 @@ function onDocumentClick(event: MouseEvent): void {
   const target = event.target as Element | null
   if (!target?.closest?.('#oml2d-stage')) return
   reactToTap()
+}
+
+/* ---------------- 装扮菜单：底座 / 桌面摆件 / 猫耳（只存访客浏览器） ---------------- */
+
+const OUTFIT_KEY = 'luna-pet-outfit'
+const TABLE_ITEMS = [
+  { key: 'none', label: '不放', param: '' },
+  { key: 'duck', label: '小鸭子', param: 'ParamObj_TableObj_Duck' },
+  { key: 'oculii', label: '水神瞳', param: 'ParamObj_TableObj_Oculii' },
+  { key: 'slim', label: '史莱姆', param: 'ParamObj_TableObj_Slim' },
+  { key: 'rough', label: '纠缠之源', param: 'ParamObj_TableObj_Rough' },
+  { key: 'hippocampi', label: '小海马', param: 'ParamObj_TableObj_Hippocampi' },
+]
+
+interface OutfitState {
+  base: 'bubble' | 'table'
+  item: string
+  catEar: boolean
+}
+
+const DEFAULT_OUTFIT: OutfitState = { base: 'bubble', item: 'none', catEar: false }
+
+const outfit = ref<OutfitState>({ ...DEFAULT_OUTFIT })
+const menuOpen = ref(false)
+const petReady = ref(false)
+const fabPos = ref({ x: 0, y: 0 })
+const menuPos = ref({ x: 0, y: 0 })
+
+function readOutfit(): OutfitState {
+  try {
+    const raw = window.localStorage.getItem(OUTFIT_KEY)
+    if (!raw) return { ...DEFAULT_OUTFIT }
+    const parsed = JSON.parse(raw) as Partial<OutfitState>
+    return {
+      base: parsed.base === 'table' ? 'table' : 'bubble',
+      item: TABLE_ITEMS.some((it) => it.key === parsed.item) ? String(parsed.item) : 'none',
+      catEar: parsed.catEar === true,
+    }
+  } catch {
+    return { ...DEFAULT_OUTFIT }
+  }
+}
+
+function saveOutfit(): void {
+  try {
+    window.localStorage.setItem(OUTFIT_KEY, JSON.stringify(outfit.value))
+  } catch {
+    /* ignore */
+  }
+}
+
+function applyOutfit(core: PetCoreModel): void {
+  const o = outfit.value
+  setParam(core, 'ParamObj_Table_Default', o.base === 'table' ? 1 : 0)
+  for (const it of TABLE_ITEMS) {
+    if (it.param) setParam(core, it.param, o.base === 'table' && o.item === it.key ? 1 : 0)
+  }
+  setParam(core, 'ParamObj_Ear_CatEar', o.catEar ? 1 : 0)
+}
+
+function placeMenu(): void {
+  const stage = findStage()
+  if (!stage) return
+  const box = stage.getBoundingClientRect()
+  const fabSize = 30
+  // 按钮挂在舞台外侧（左右都行），始终跟着她走；两边都贴边时退回内侧
+  const leftX = box.left - fabSize - 6
+  const rightX = box.right + 6
+  const fabX = leftX >= 8 ? leftX : rightX + fabSize <= window.innerWidth - 8 ? rightX : box.left + 4
+  fabPos.value = {
+    x: Math.min(Math.max(8, fabX), window.innerWidth - fabSize - 8),
+    y: Math.min(Math.max(8, box.top + 4), window.innerHeight - fabSize - 8),
+  }
+  const menuW = 216
+  const menuH = 262
+  const openLeft = fabPos.value.x > window.innerWidth / 2
+  let mx = openLeft ? fabPos.value.x - menuW - 8 : fabPos.value.x + fabSize + 8
+  mx = Math.min(Math.max(8, mx), window.innerWidth - menuW - 8)
+  let my = fabPos.value.y - 8
+  my = Math.min(Math.max(8, my), window.innerHeight - menuH - 8)
+  menuPos.value = { x: mx, y: my }
+}
+
+function toggleMenu(): void {
+  menuOpen.value = !menuOpen.value
+  if (menuOpen.value) placeMenu()
+}
+
+function pickBase(base: 'bubble' | 'table'): void {
+  outfit.value = { ...outfit.value, base }
+  saveOutfit()
+}
+
+function pickItem(item: string): void {
+  outfit.value = { ...outfit.value, item }
+  saveOutfit()
+}
+
+function toggleCatEar(): void {
+  outfit.value = { ...outfit.value, catEar: !outfit.value.catEar }
+  saveOutfit()
+}
+
+function onDocumentMenuClick(event: MouseEvent): void {
+  if (!menuOpen.value) return
+  const target = event.target as Element | null
+  if (target?.closest?.('.pet-menu') || target?.closest?.('.pet-fab')) return
+  menuOpen.value = false
 }
 
 const DEFAULT_TIPS = [
@@ -472,6 +581,9 @@ function watchStageReady(): void {
         /* ignore */
       }
       if (site.config?.petDraggable !== false) enableDrag()
+      petReady.value = true
+      outfit.value = readOutfit()
+      placeMenu()
       syncStage()
       startAlive()
       return
@@ -545,6 +657,7 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
   document.addEventListener('pointermove', onDocumentPointerMove, { passive: true })
   document.addEventListener('click', onDocumentClick, true)
+  document.addEventListener('click', onDocumentMenuClick, true)
   observer = new MutationObserver(() => {
     if (!staged) return
     if (site.config?.petDraggable === false) disableDrag()
@@ -566,6 +679,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
   document.removeEventListener('pointermove', onDocumentPointerMove)
   document.removeEventListener('click', onDocumentClick, true)
+  document.removeEventListener('click', onDocumentMenuClick, true)
   stopAlive()
   disableDrag()
 })
@@ -574,6 +688,74 @@ onBeforeUnmount(() => {
 <template>
   <Transition name="page">
     <div v-if="showLoading" class="pet-loading" role="status">{{ loadingText }}</div>
+  </Transition>
+
+  <button
+    v-if="petReady"
+    class="pet-fab"
+    :style="{ left: fabPos.x + 'px', top: fabPos.y + 'px' }"
+    :aria-expanded="menuOpen"
+    title="给她换个装扮"
+    @click.stop="toggleMenu"
+  >
+    <span aria-hidden="true">🎀</span>
+  </button>
+
+  <Transition name="page">
+    <div
+      v-if="menuOpen"
+      class="pet-menu"
+      :style="{ left: menuPos.x + 'px', top: menuPos.y + 'px' }"
+      @click.stop
+    >
+      <div class="pet-menu__title">装扮</div>
+
+      <div class="pet-menu__row">
+        <span class="pet-menu__label">底座</span>
+        <button
+          class="pet-menu__chip"
+          :class="{ 'is-on': outfit.base === 'bubble' }"
+          @click="pickBase('bubble')"
+        >
+          水泡
+        </button>
+        <button
+          class="pet-menu__chip"
+          :class="{ 'is-on': outfit.base === 'table' }"
+          @click="pickBase('table')"
+        >
+          水面桌
+        </button>
+      </div>
+
+      <template v-if="outfit.base === 'table'">
+        <div class="pet-menu__label pet-menu__label--block">桌面摆件</div>
+        <div class="pet-menu__chips">
+          <button
+            v-for="it in TABLE_ITEMS"
+            :key="it.key"
+            class="pet-menu__chip"
+            :class="{ 'is-on': outfit.item === it.key }"
+            @click="pickItem(it.key)"
+          >
+            {{ it.label }}
+          </button>
+        </div>
+      </template>
+
+      <div class="pet-menu__row pet-menu__row--top">
+        <span class="pet-menu__label">猫耳</span>
+        <button
+          class="pet-menu__chip"
+          :class="{ 'is-on': outfit.catEar }"
+          @click="toggleCatEar"
+        >
+          {{ outfit.catEar ? '已戴上' : '戴上' }}
+        </button>
+      </div>
+
+      <p class="pet-menu__hint">装扮只保存在你的浏览器里</p>
+    </div>
   </Transition>
 </template>
 
@@ -644,6 +826,113 @@ onBeforeUnmount(() => {
     padding: 8px 12px !important;
     font-size: 12px !important;
   }
+}
+
+.pet-fab {
+  position: fixed;
+  z-index: 2001;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 50%;
+  background: rgb(22 34 48 / 72%);
+  box-shadow: 0 6px 16px rgb(9 30 52 / 35%);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+  backdrop-filter: blur(8px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.pet-fab:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.pet-menu {
+  position: fixed;
+  z-index: 2002;
+  width: 216px;
+  padding: 12px 14px 10px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 14px;
+  background: rgb(18 28 40 / 92%);
+  box-shadow: 0 16px 36px rgb(6 18 32 / 45%);
+  color: #e8f2ff;
+  font-size: 12px;
+  backdrop-filter: blur(12px);
+}
+
+.pet-menu__title {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  opacity: 0.85;
+}
+
+.pet-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pet-menu__row--top {
+  margin-top: 2px;
+}
+
+.pet-menu__label {
+  min-width: 34px;
+  color: rgb(232 242 255 / 62%);
+}
+
+.pet-menu__label--block {
+  display: block;
+  margin: 2px 0 6px;
+}
+
+.pet-menu__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pet-menu__chip {
+  padding: 4px 9px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 6%);
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.pet-menu__chip:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.pet-menu__chip.is-on {
+  border-color: #58b0fc;
+  background: rgb(88 176 252 / 26%);
+  color: #eaf6ff;
+}
+
+.pet-menu__hint {
+  margin: 6px 0 0;
+  color: rgb(232 242 255 / 45%);
+  font-size: 11px;
 }
 
 .pet-loading {

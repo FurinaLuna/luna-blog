@@ -191,6 +191,7 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 - 表情状态：`petStates`（可勾选 star 星星眼 / heart 爱心 / tearful 委屈 / take 生气 / speechless 无语 / smile 微笑，至少一项；访客点击时从勾选项里随机挑一个）。
 - 自动轮换：`petStateRotate`（默认开）+ `petStateInterval`（30–600 秒，默认 120），空闲时按间隔自己换表情；页面切到后台或正在拖动时跳过。
 - 「活起来」的实现：视线跟随 `AngleX/Y`+`EyeBallX/Y`、呼吸 `ParamBreath`、眨眼 `EyeLOpen/EyeROpen` 都由前端每帧写模型参数，不依赖动作文件；模型若缺少某个参数会自动跳过。
+- 装扮菜单：桌宠旁有一个 🎀 小按钮（按钮跟着舞台走，停靠左/右都贴在舞台外侧），点开可切「水泡 / 水面桌」、换桌面摆件（小鸭子 / 水神瞳 / 史莱姆 / 纠缠之源 / 小海马）、戴猫耳。选择只存访客浏览器 `localStorage['luna-pet-outfit']`，不落库、不上报；换模型若缺对应参数会自动忽略。水印参数（`ParamObj_Watermark_Author`）故意不放进菜单。
 - 对话气泡：`blog-web/src/components/pet/PetCompanion.vue` 里用全局样式覆盖 `#oml2d-tips`（圆角 15px、渐变底、底部小尾巴、上方 10px 定位），深浅色跟随主题（运行时给气泡打 `data-luna-theme`）；如气泡盖住头部，调「显示大小」或改该样式块里的 `bottom`。
 
 **「活起来」驱动**：模型自带动作只有 1 段且只驱动特效参数，身体/眼睛/呼吸由前端 `PetCompanion.vue` 每帧写参数实现——视线跟随（AngleX/Y、EyeBallX/Y）、自动眨眼（EyeLOpen/EyeROpen）、呼吸（ParamBreath）、点击随机表情（ParamExp_*）+ 一句台词。参数名来自模型 cdi3.json；若换模型缺少某参数，驱动会自动跳过（`getParameterIndex < 0`），不会报错。
