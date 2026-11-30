@@ -179,6 +179,14 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 
 ---
 
+### 0.11 Live2D 桌宠（前端）
+
+- 模型文件（`.moc3` + 贴图，约 17MB）**不放仓库**：`.gitignore` 忽略了 `blog-web/public/live2d/`，线上静态文件放在服务器的 `data/uploads/live2d/furina/`，对外地址是 `/uploads/live2d/furina/furina.model3.json`。
+- 后台入口：站点配置 → 桌宠 → 启用桌宠 / 模型地址 / 显示大小 / 手机端显示。默认关闭，手机端默认关闭。
+- 前端懒加载：首屏空闲约 2 秒后才 `import("oh-my-live2d")` 并拉取模型；`/uploads` 长缓存，第二次访问不会再下载 16MB。
+- 临时关闭：后台把「启用桌宠」关掉并保存即可，不需要重新发布。
+- 换模型：把新模型文件覆盖到 `data/uploads/live2d/furina/`（目录 755、文件 644、属主 `luna-blog`），保持 `furina.model3.json` 这个入口文件名不变。
+
 ## 1. 架构与路径总览
 
 ### 1.1 请求链路
