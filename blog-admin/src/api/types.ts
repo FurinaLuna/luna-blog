@@ -395,6 +395,9 @@ export interface SiteConfig {
   petTips: string
   petDock: 'left' | 'right'
   petDraggable: boolean
+  petStates: string[]
+  petStateRotate: boolean
+  petStateInterval: number
   /** 站点图标（favicon），空 = 用内置 favicon.svg */
   favicon: string
   /** 后台登录页背景图，空 = 用内置蓝色波浪底图 */

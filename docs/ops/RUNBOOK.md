@@ -188,6 +188,10 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 - 换模型：把新模型文件覆盖到 `data/uploads/live2d/furina/`（目录 755、文件 644、属主 `luna-blog`），保持 `furina.model3.json` 这个入口文件名不变。
 - 访客拖动：前台允许拖动（后台「桌宠」tab 的「允许拖动」可关）。位置只存在访客浏览器 `localStorage['luna-pet-pos']`，不落库，清缓存即复位；后台改「默认停靠」只影响没拖过的访客。
 - 定制项：自称 `petSelfName`、对访客的称呼 `petUserTitle`、空闲台词 `petTips`（多行；`{self}`/`{user}` 占位符；留空用内置四句）、默认停靠 `petDock`（right/left）、允许拖动 `petDraggable`。
+- 表情状态：`petStates`（可勾选 star 星星眼 / heart 爱心 / tearful 委屈 / take 生气 / speechless 无语 / smile 微笑，至少一项；访客点击时从勾选项里随机挑一个）。
+- 自动轮换：`petStateRotate`（默认开）+ `petStateInterval`（30–600 秒，默认 120），空闲时按间隔自己换表情；页面切到后台或正在拖动时跳过。
+- 「活起来」的实现：视线跟随 `AngleX/Y`+`EyeBallX/Y`、呼吸 `ParamBreath`、眨眼 `EyeLOpen/EyeROpen` 都由前端每帧写模型参数，不依赖动作文件；模型若缺少某个参数会自动跳过。
+- 对话气泡：`blog-web/src/components/pet/PetCompanion.vue` 里用全局样式覆盖 `#oml2d-tips`（圆角 15px、渐变底、底部小尾巴、上方 10px 定位），深浅色跟随主题（运行时给气泡打 `data-luna-theme`）；如气泡盖住头部，调「显示大小」或改该样式块里的 `bottom`。
 
 **「活起来」驱动**：模型自带动作只有 1 段且只驱动特效参数，身体/眼睛/呼吸由前端 `PetCompanion.vue` 每帧写参数实现——视线跟随（AngleX/Y、EyeBallX/Y）、自动眨眼（EyeLOpen/EyeROpen）、呼吸（ParamBreath）、点击随机表情（ParamExp_*）+ 一句台词。参数名来自模型 cdi3.json；若换模型缺少某参数，驱动会自动跳过（`getParameterIndex < 0`），不会报错。
 

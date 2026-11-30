@@ -41,14 +41,30 @@ interface PetModel {
   internalModel: { coreModel: PetCoreModel }
 }
 
-const EXPRESSIONS: string[][] = [
-  ['ParamExp_Eye_StarEye'],
-  ['ParamExp_Effect_Heart'],
-  ['ParamExp_Effect_Tearful'],
-  ['ParamExp_Effect_Take'],
-  ['ParamExp_Effect_Speechless'],
-  ['ParamExp_Mouth_WeiXiao'],
-]
+/** 状态 -> 模型参数；与后台「表情状态」勾选项一一对应 */
+const STATE_PARAMS: Record<string, string> = {
+  star: 'ParamExp_Eye_StarEye',
+  heart: 'ParamExp_Effect_Heart',
+  tearful: 'ParamExp_Effect_Tearful',
+  take: 'ParamExp_Effect_Take',
+  speechless: 'ParamExp_Effect_Speechless',
+  smile: 'ParamExp_Mouth_WeiXiao',
+}
+
+const ALL_STATES = Object.keys(STATE_PARAMS)
+
+function enabledStates(): string[] {
+  const list = site.config?.petStates
+  if (!Array.isArray(list)) return ALL_STATES
+  const picked = list.filter((key) => typeof key === 'string' && key in STATE_PARAMS)
+  return picked.length > 0 ? picked : ALL_STATES
+}
+
+function pickState(): string | null {
+  const list = enabledStates()
+  if (list.length === 0) return null
+  return list[Math.floor(Math.random() * list.length)]
+}
 
 let instRef: unknown = null
 let aliveFrame: number | null = null
@@ -95,6 +111,17 @@ function resetExpression(now: number): void {
   }
 }
 
+let tipsTheme = ''
+
+/** oh-my-live2d 的气泡在舞台内部，scoped 样式选择器拼不了 html.dark，用 data 属性同步主题 */
+function syncTipsTheme(): void {
+  const next = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  const el = document.querySelector<HTMLElement>('#oml2d-tips')
+  if (!el || tipsTheme === next) return
+  tipsTheme = next
+  el.dataset.lunaTheme = next
+}
+
 function tickAlive(now: number): void {
   const model = petModel() ?? aliveModel
   aliveModel = model
@@ -122,17 +149,46 @@ function tickAlive(now: number): void {
       setParam(core, 'EyeROpen', open)
       if (t >= 1) blinkStart = 0
     }
+    syncTipsTheme()
     resetExpression(now)
   }
   aliveFrame = window.requestAnimationFrame(tickAlive)
 }
 
+let rotateTimer: number | null = null
+
+/** 空闲时按后台设定的间隔自己换表情，让她看起来「有情绪」 */
+function startRotation(): void {
+  stopRotation()
+  if (site.config?.petStateRotate === false) return
+  const interval = Math.min(600, Math.max(30, Number(site.config?.petStateInterval) || 120))
+  rotateTimer = window.setInterval(() => {
+    if (document.hidden || dragging) return
+    const model = petModel()
+    if (!model || activeExpression) return
+    const state = pickState()
+    const id = state ? STATE_PARAMS[state] : null
+    if (!id) return
+    setParam(model.internalModel.coreModel, id, 1)
+    activeExpression = { ids: [id], until: performance.now() + 4200 }
+  }, interval * 1000)
+}
+
+function stopRotation(): void {
+  if (rotateTimer !== null) {
+    window.clearInterval(rotateTimer)
+    rotateTimer = null
+  }
+}
+
 function startAlive(): void {
   if (aliveFrame !== null) return
   aliveFrame = window.requestAnimationFrame(tickAlive)
+  startRotation()
 }
 
 function stopAlive(): void {
+  stopRotation()
   if (aliveFrame !== null) {
     window.cancelAnimationFrame(aliveFrame)
     aliveFrame = null
@@ -149,9 +205,11 @@ function reactToTap(): void {
   if (activeExpression) {
     for (const id of activeExpression.ids) setParam(core, id, 0)
   }
-  const ids = EXPRESSIONS[Math.floor(Math.random() * EXPRESSIONS.length)]
-  for (const id of ids) setParam(core, id, 1)
-  activeExpression = { ids, until: performance.now() + 2000 }
+  const state = pickState()
+  const id = state ? STATE_PARAMS[state] : null
+  if (!id) return
+  setParam(core, id, 1)
+  activeExpression = { ids: [id], until: performance.now() + 2400 }
   const lines = idleMessages()
   if (lines.length) {
     const message = lines[Math.floor(Math.random() * lines.length)]
@@ -520,6 +578,74 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 对话气泡：覆盖 oh-my-live2d 的默认样式（inline 样式需要 !important），并挂到舞台上方 */
+:global(#oml2d-tips) {
+  top: auto !important;
+  bottom: calc(100% + 10px) !important;
+  left: 50% !important;
+  width: auto !important;
+  min-width: 150px !important;
+  max-width: 230px !important;
+  min-height: 0 !important;
+  padding: 10px 15px !important;
+  border-radius: 15px !important;
+  border: 1px solid rgb(255 255 255 / 62%) !important;
+  background: linear-gradient(155deg, rgb(88 176 252 / 96%), rgb(56 176 222 / 96%)) !important;
+  box-shadow:
+    0 10px 26px rgb(9 30 52 / 38%),
+    inset 0 1px 0 rgb(255 255 255 / 45%) !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.7 !important;
+  letter-spacing: 0.2px !important;
+  text-shadow: 0 1px 2px rgb(6 26 44 / 35%) !important;
+  backdrop-filter: blur(6px) !important;
+  filter: none !important;
+}
+
+:global(#oml2d-tips)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: rgb(56 176 222 / 96%);
+  border-right: 1px solid rgb(255 255 255 / 62%);
+  border-bottom: 1px solid rgb(255 255 255 / 62%);
+  transform: rotate(45deg);
+}
+
+:global(#oml2d-tips-content) {
+  -webkit-line-clamp: 4 !important;
+}
+
+:global(#oml2d-tips[data-luna-theme='light']) {
+  background: linear-gradient(155deg, rgb(255 255 255 / 97%), rgb(236 246 255 / 97%)) !important;
+  border-color: rgb(88 176 252 / 40%) !important;
+  color: #16405f !important;
+  text-shadow: none !important;
+  box-shadow:
+    0 12px 28px rgb(32 78 120 / 18%),
+    inset 0 1px 0 #fff !important;
+}
+
+:global(#oml2d-tips[data-luna-theme='light'])::after {
+  background: rgb(250 253 255 / 97%);
+  border-color: rgb(88 176 252 / 40%);
+}
+
+@media (max-width: 767px) {
+  :global(#oml2d-tips) {
+    max-width: 190px !important;
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+}
+
 .pet-loading {
   position: fixed;
   right: 18px;

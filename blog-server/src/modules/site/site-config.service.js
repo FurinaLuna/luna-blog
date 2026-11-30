@@ -101,6 +101,9 @@ export const SITE_CONFIG_DEFAULTS = Object.freeze({
   petTips: '',
   petDock: 'right',
   petDraggable: true,
+  petStates: ['star', 'heart', 'tearful', 'take', 'speechless', 'smile'],
+  petStateRotate: true,
+  petStateInterval: 120,
   welcomeTitle: '欢迎～',
   welcomeName: '我的朋友',
   welcomeGreetings: [
@@ -179,6 +182,12 @@ export const siteConfigSchema = z.object({
   petTips: z.string().max(600).optional(),
   petDock: z.enum(['left', 'right']).optional(),
   petDraggable: z.boolean().optional(),
+  petStates: z
+    .array(z.enum(['star', 'heart', 'tearful', 'take', 'speechless', 'smile']))
+    .max(6)
+    .optional(),
+  petStateRotate: z.boolean().optional(),
+  petStateInterval: z.number().int().min(30).max(600).optional(),
   welcomeTitle: z.string().trim().max(40).optional(),
   welcomeName: z.string().trim().max(20).optional(),
   welcomeGreetings: z.array(z.string().trim().max(120)).length(8).optional(),

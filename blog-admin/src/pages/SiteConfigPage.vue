@@ -143,6 +143,9 @@ const form = reactive<SiteConfig>({
   petTips: '',
   petDock: 'right' as 'left' | 'right',
   petDraggable: true,
+  petStates: ['star', 'heart', 'tearful', 'take', 'speechless', 'smile'] as string[],
+  petStateRotate: true,
+  petStateInterval: 120,
   welcomeTitle: '欢迎～',
   welcomeName: '我的朋友',
   welcomeGreetings: [
@@ -213,6 +216,9 @@ function fillForm(data: SiteConfig): void {
   form.petTips = data.petTips ?? ''
   form.petDock = data.petDock === 'left' ? 'left' : 'right'
   form.petDraggable = data.petDraggable ?? true
+  form.petStates = Array.isArray(data.petStates) && data.petStates.length ? [...data.petStates] : ['star', 'heart', 'tearful', 'take', 'speechless', 'smile']
+  form.petStateRotate = data.petStateRotate ?? true
+  form.petStateInterval = typeof data.petStateInterval === 'number' ? data.petStateInterval : 120
   form.welcomeTitle = data.welcomeTitle ?? '欢迎～'
   form.welcomeName = data.welcomeName ?? '我的朋友'
   form.welcomeGreetings = (() => {
@@ -466,6 +472,9 @@ async function save(): Promise<void> {
   petTips: form.petTips.trim(),
   petDock: form.petDock,
   petDraggable: form.petDraggable,
+  petStates: form.petStates,
+  petStateRotate: form.petStateRotate,
+  petStateInterval: form.petStateInterval,
   welcomeTitle: form.welcomeTitle.trim(),
     welcomeName: form.welcomeName.trim(),
     welcomeGreetings: form.welcomeGreetings.map((item: string) => item.trim()),
@@ -764,6 +773,34 @@ onMounted(load)
               <el-form-item label="手机端显示">
                 <el-switch v-model="form.petMobile" />
                 <span class="ml-3 text-xs text-gray-400">默认关闭，手机流量有限，建议只保留桌面端</span>
+              </el-form-item>
+              <el-form-item label="表情状态（点击时随机挑一个）">
+                <el-checkbox-group v-model="form.petStates" class="pet-states">
+                  <el-checkbox value="star">星星眼</el-checkbox>
+                  <el-checkbox value="heart">爱心</el-checkbox>
+                  <el-checkbox value="tearful">委屈</el-checkbox>
+                  <el-checkbox value="take">生气</el-checkbox>
+                  <el-checkbox value="speechless">无语</el-checkbox>
+                  <el-checkbox value="smile">微笑</el-checkbox>
+                </el-checkbox-group>
+                <div class="mt-1 text-xs text-gray-400">
+                  至少勾选一个；访客点桌宠时会从勾选的状态里随机挑一个
+                </div>
+              </el-form-item>
+              <el-form-item label="自动轮换状态">
+                <el-switch v-model="form.petStateRotate" />
+                <span class="ml-3 text-xs text-gray-400">开启后没人理她时也会自己换表情，显得更「活」</span>
+              </el-form-item>
+              <el-form-item label="轮换间隔">
+                <el-slider
+                  v-model="form.petStateInterval"
+                  :min="30"
+                  :max="600"
+                  :step="10"
+                  :disabled="!form.petStateRotate"
+                  class="max-w-[420px]"
+                />
+                <span class="ml-3 text-xs text-gray-400">{{ form.petStateInterval }} 秒</span>
               </el-form-item>
             </el-form>
           </div>
