@@ -189,6 +189,8 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 - 访客拖动：前台允许拖动（后台「桌宠」tab 的「允许拖动」可关）。位置只存在访客浏览器 `localStorage['luna-pet-pos']`，不落库，清缓存即复位；后台改「默认停靠」只影响没拖过的访客。
 - 定制项：自称 `petSelfName`、对访客的称呼 `petUserTitle`、空闲台词 `petTips`（多行；`{self}`/`{user}` 占位符；留空用内置四句）、默认停靠 `petDock`（right/left）、允许拖动 `petDraggable`。
 
+**「活起来」驱动**：模型自带动作只有 1 段且只驱动特效参数，身体/眼睛/呼吸由前端 `PetCompanion.vue` 每帧写参数实现——视线跟随（AngleX/Y、EyeBallX/Y）、自动眨眼（EyeLOpen/EyeROpen）、呼吸（ParamBreath）、点击随机表情（ParamExp_*）+ 一句台词。参数名来自模型 cdi3.json；若换模型缺少某参数，驱动会自动跳过（`getParameterIndex < 0`），不会报错。
+
 ## 1. 架构与路径总览
 
 ### 1.1 请求链路

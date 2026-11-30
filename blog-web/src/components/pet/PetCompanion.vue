@@ -30,6 +30,158 @@ let readyTimer: number | null = null
 let syncTimer: number | null = null
 let observer: MutationObserver | null = null
 
+/* ---------------- 让模型「活起来」：视线、眨眼、呼吸、点击反应 ---------------- */
+
+interface PetCoreModel {
+  getParameterIndex: (id: string) => number
+  setParameterValueById: (id: string, value: number, weight?: number) => void
+}
+
+interface PetModel {
+  internalModel: { coreModel: PetCoreModel }
+}
+
+const EXPRESSIONS: string[][] = [
+  ['ParamExp_Eye_StarEye'],
+  ['ParamExp_Effect_Heart'],
+  ['ParamExp_Effect_Tearful'],
+  ['ParamExp_Effect_Take'],
+  ['ParamExp_Effect_Speechless'],
+  ['ParamExp_Mouth_WeiXiao'],
+]
+
+let instRef: unknown = null
+let aliveFrame: number | null = null
+let aliveModel: PetModel | null = null
+let validIds: Set<string> | null = null
+let pointerTargetX = 0
+let pointerTargetY = 0
+let pointerSmoothX = 0
+let pointerSmoothY = 0
+let blinkStart = 0
+let nextBlinkAt = 0
+let activeExpression: { ids: string[]; until: number } | null = null
+let lastDragMoved = false
+
+function petModel(): PetModel | null {
+  const models = (instRef as { models?: { model?: unknown } } | null)?.models
+  const model = models?.model as PetModel | undefined
+  const core = model?.internalModel?.coreModel
+  return core ? model : null
+}
+
+function setParam(core: PetCoreModel, id: string, value: number): void {
+  if (validIds && !validIds.has(id)) return
+  const index = core.getParameterIndex(id)
+  if (index < 0) {
+    validIds?.add(id)
+    if (!validIds) {
+      validIds = new Set([id])
+    } else {
+      validIds.delete(id)
+    }
+    return
+  }
+  validIds?.add(id)
+  core.setParameterValueById(id, value)
+}
+
+function resetExpression(now: number): void {
+  const model = petModel()
+  if (!model) return
+  if (activeExpression && now >= activeExpression.until) {
+    for (const id of activeExpression.ids) setParam(model.internalModel.coreModel, id, 0)
+    activeExpression = null
+  }
+}
+
+function tickAlive(now: number): void {
+  const model = petModel() ?? aliveModel
+  aliveModel = model
+  if (model) {
+    const core = model.internalModel.coreModel
+    pointerSmoothX += (pointerTargetX - pointerSmoothX) * 0.08
+    pointerSmoothY += (pointerTargetY - pointerSmoothY) * 0.08
+    const sway = Math.sin(now / 1800) * 0.35
+    setParam(core, 'AngleX', pointerSmoothX * 30)
+    setParam(core, 'AngleY', pointerSmoothY * -18)
+    setParam(core, 'AngleZ', sway)
+    setParam(core, 'EyeBallX', pointerSmoothX * 0.9)
+    setParam(core, 'EyeBallY', pointerSmoothY * -0.7)
+    setParam(core, 'ParamBreath', (Math.sin(now / 1300) + 1) / 2)
+
+    if (nextBlinkAt === 0) nextBlinkAt = now + 2200
+    if (now >= nextBlinkAt && blinkStart === 0) {
+      blinkStart = now
+      nextBlinkAt = now + 2400 + Math.random() * 3600
+    }
+    if (blinkStart > 0) {
+      const t = (now - blinkStart) / 140
+      const open = t >= 1 ? 1 : Math.abs(Math.cos(t * Math.PI))
+      setParam(core, 'EyeLOpen', open)
+      setParam(core, 'EyeROpen', open)
+      if (t >= 1) blinkStart = 0
+    }
+    resetExpression(now)
+  }
+  aliveFrame = window.requestAnimationFrame(tickAlive)
+}
+
+function startAlive(): void {
+  if (aliveFrame !== null) return
+  aliveFrame = window.requestAnimationFrame(tickAlive)
+}
+
+function stopAlive(): void {
+  if (aliveFrame !== null) {
+    window.cancelAnimationFrame(aliveFrame)
+    aliveFrame = null
+  }
+  aliveModel = null
+  validIds = null
+  activeExpression = null
+}
+
+function reactToTap(): void {
+  const model = petModel()
+  if (!model) return
+  const core = model.internalModel.coreModel
+  if (activeExpression) {
+    for (const id of activeExpression.ids) setParam(core, id, 0)
+  }
+  const ids = EXPRESSIONS[Math.floor(Math.random() * EXPRESSIONS.length)]
+  for (const id of ids) setParam(core, id, 1)
+  activeExpression = { ids, until: performance.now() + 2000 }
+  const lines = idleMessages()
+  if (lines.length) {
+    const message = lines[Math.floor(Math.random() * lines.length)]
+    ;(instRef as { tipsMessage?: (m: string, d: number, p: number) => void } | null)?.tipsMessage?.(
+      message,
+      3600,
+      8,
+    )
+  }
+}
+
+function onDocumentPointerMove(event: PointerEvent): void {
+  const stage = findStage()
+  if (!stage) return
+  const box = stage.getBoundingClientRect()
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
+  const dx = Math.max(-1, Math.min(1, (event.clientX - cx) / (window.innerWidth * 0.45)))
+  const dy = Math.max(-1, Math.min(1, (event.clientY - cy) / (window.innerHeight * 0.45)))
+  pointerTargetX = dx
+  pointerTargetY = dy
+}
+
+function onDocumentClick(event: MouseEvent): void {
+  if (lastDragMoved) return
+  const target = event.target as Element | null
+  if (!target?.closest?.('#oml2d-stage')) return
+  reactToTap()
+}
+
 const DEFAULT_TIPS = [
   '今天也要开心哦～',
   '写代码累了，就抬头看看水吧',
@@ -214,6 +366,10 @@ function onPointerMove(event: PointerEvent): void {
 function onPointerUp(): void {
   if (!dragging) return
   dragging = false
+  lastDragMoved = moved
+  window.setTimeout(() => {
+    lastDragMoved = false
+  }, 0)
   if (dragStage) {
     dragStage.style.cursor = 'grab'
     if (moved) {
@@ -259,6 +415,7 @@ function watchStageReady(): void {
       }
       if (site.config?.petDraggable !== false) enableDrag()
       syncStage()
+      startAlive()
       return
     }
     if (Date.now() > deadline) {
@@ -277,7 +434,7 @@ async function stage(): Promise<void> {
   const scale = typeof site.config?.petScale === 'number' ? site.config.petScale : 0.2
   try {
     const { loadOml2d } = await import('oh-my-live2d')
-    loadOml2d({
+    instRef = loadOml2d({
       models: [{ path: url, scale, position: [0, 40], volume: 0 }],
       mobileDisplay: Boolean(site.config?.petMobile),
       dockedPosition: site.config?.petDock === 'left' ? 'left' : 'right',
@@ -293,6 +450,9 @@ async function stage(): Promise<void> {
         },
       },
     })
+    if (import.meta.env.DEV) {
+      ;(window as unknown as { __lunaPet?: unknown }).__lunaPet = instRef
+    }
     watchStageReady()
   } catch (error) {
     staged = false
@@ -325,6 +485,8 @@ function onResize(): void {
 onMounted(() => {
   schedule()
   window.addEventListener('resize', onResize)
+  document.addEventListener('pointermove', onDocumentPointerMove, { passive: true })
+  document.addEventListener('click', onDocumentClick, true)
   observer = new MutationObserver(() => {
     if (!staged) return
     if (site.config?.petDraggable === false) disableDrag()
@@ -344,6 +506,9 @@ onBeforeUnmount(() => {
   observer?.disconnect()
   observer = null
   window.removeEventListener('resize', onResize)
+  document.removeEventListener('pointermove', onDocumentPointerMove)
+  document.removeEventListener('click', onDocumentClick, true)
+  stopAlive()
   disableDrag()
 })
 </script>
