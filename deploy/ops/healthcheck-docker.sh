@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT=/var/www/luna-blog
 OPS="$ROOT/src/deploy/ops"
 LOG_TAG=luna-blog-healthcheck-docker
-HEALTH_URL=http://127.0.0.1/api/health
+HEALTH_URL=http://127.0.0.1:8080/api/health  # edge 接管 80（会 301），必须走 web 容器隧道口
 ATTEMPTS=3
 
 log() { logger -t "$LOG_TAG" -- "$*"; echo "$(date '+%F %T') $*"; }

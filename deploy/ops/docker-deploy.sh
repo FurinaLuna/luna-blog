@@ -18,7 +18,7 @@
 set -euo pipefail
 
 COMPOSE_DIR="${COMPOSE_DIR:-/var/www/luna-blog}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1/api/health}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/api/health}"  # edge 接管 80，健康检查走 web 隧道口
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
 
 BUILD_FLAG="--build"

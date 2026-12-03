@@ -1,8 +1,0 @@
-# 已废弃：本文件原为旧样例（User=www-data、WorkingDirectory=/var/www/luna-blog/blog-server、
-# UPLOAD_DIR 指向 blog-server/uploads），与线上实际单元不一致，已移除以免误用。
-#
-# 正式样例见：deploy/systemd/luna-blog.service
-# 安装到：/etc/systemd/system/luna-blog.service
-#
-# 线上真实单元以服务器上的 `systemctl cat luna-blog` 为准；如有差异请回写仓库。
-# 说明见：docs/ops/RUNBOOK.md（§2.8 systemd 单元）

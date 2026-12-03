@@ -1,9 +1,0 @@
-# 已废弃：本文件原为「形态 B（主域前台 + 后台子域）」的旧样例，
-# 与线上实际部署（备案期纯 HTTP、后台挂 /admin/ 且仅本机）不一致，已移除以免误用。
-#
-# 正式样例见：
-#   deploy/nginx/luna-blog.conf          → /etc/nginx/sites-available/luna-blog
-#   deploy/nginx/luna-blog-headers.conf  → /etc/nginx/snippets/luna-blog-headers.conf
-#   deploy/nginx/luna-blog-proxy.conf    → /etc/nginx/snippets/luna-blog-proxy.conf
-#
-# 说明与操作步骤见：docs/ops/RUNBOOK.md（§2.9 安装 Nginx、§8 备案后切 HTTPS）
