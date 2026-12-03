@@ -355,6 +355,7 @@ export interface SiteConfig {
   about: string
   footerText: string
   icp: string
+  policeRecord: string
   startDate: string
   socialLinks: SocialLink[]
   navLinks: NavLinkItem[]

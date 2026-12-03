@@ -8,6 +8,14 @@ const site = useSiteStore()
 const year = computed(() => formatCopyrightYear(site.config?.startDate))
 const footerText = computed(() => site.config?.footerText || '')
 const icp = computed(() => site.config?.icp || '')
+const policeRecord = computed(() => site.config?.policeRecord || '')
+/** 公安备案查询链接要纯数字编号（赣公网安备3607xxxx号 → 3607xxxx） */
+const policeCode = computed(() => (policeRecord.value.match(/\d{6,}/) || [''])[0])
+const policeHref = computed(() =>
+  policeCode.value
+    ? `https://beian.mps.gov.cn/#/query/webSearch?code=${policeCode.value}`
+    : 'https://beian.mps.gov.cn/',
+)
 
 /** 运行时长走秒：每秒重算一次，卸载时清掉定时器 */
 const now = ref(Date.now())
@@ -81,15 +89,34 @@ const badges = [
       <span v-if="footerText"> · {{ footerText }}</span>
     </p>
 
-    <a
-      v-if="icp"
-      class="footer_line footer_link"
-      href="https://beian.miit.gov.cn/"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {{ icp }}
-    </a>
+    <div v-if="icp || policeRecord" class="footer_line footer_beian">
+      <a
+        v-if="icp"
+        class="footer_link"
+        href="https://beian.miit.gov.cn/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ icp }}
+      </a>
+      <a
+        v-if="policeRecord"
+        class="footer_link footer_link--police"
+        :href="policeHref"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg class="footer_police-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path
+            fill="currentColor"
+            d="M8 1 3.2 2.6v4.1c0 3 2 5.7 4.8 6.9 2.8-1.2 4.8-3.9 4.8-6.9V2.6L8 1Z"
+            opacity=".9"
+          />
+          <path fill="#fff" d="m8 4.2 1 2 2.2.3-1.6 1.5.4 2.2L8 9.1l-2 1.1.4-2.2-1.6-1.5 2.2-.3 1-2Z" />
+        </svg>
+        {{ policeRecord }}
+      </a>
+    </div>
 
     <div class="footer_badges">
       <a
@@ -151,6 +178,27 @@ const badges = [
   margin-top: 0.35rem;
   font-size: 0.9rem;
   opacity: 0.85;
+}
+
+.footer_beian {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+}
+
+.footer_link--police {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.footer_police-icon {
+  width: 14px;
+  height: 14px;
+  color: #2f6fed;
+  flex: none;
 }
 
 .footer_link {

@@ -116,6 +116,7 @@ const form = reactive<SiteConfig>({
   about: '',
   footerText: '',
   icp: '',
+  policeRecord: '',
   startDate: '',
   socialLinks: [],
   navLinks: [],
@@ -191,6 +192,7 @@ function fillForm(data: SiteConfig): void {
   form.about = data.about ?? ''
   form.footerText = data.footerText ?? ''
   form.icp = data.icp ?? ''
+  form.policeRecord = data.policeRecord ?? ''
   form.startDate = data.startDate ?? ''
   form.profileBanner = data.profileBanner ?? ''
   form.favicon = data.favicon ?? ''
@@ -443,6 +445,7 @@ async function save(): Promise<void> {
       about: form.about,
       footerText: form.footerText.trim(),
       icp: form.icp.trim(),
+  policeRecord: form.policeRecord.trim(),
       startDate: form.startDate.trim(),
 
       socialLinks: normalizeLinks(),
@@ -1039,6 +1042,12 @@ onMounted(load)
 
                 <el-form-item label="ICP 备案号">
                   <el-input v-model="form.icp" placeholder="京ICP备xxxxxxxx号" />
+                </el-form-item>
+                <el-form-item label="公安备案号">
+                  <el-input v-model="form.policeRecord" placeholder="赣公网安备3607020200xxxx号（留空不显示）" />
+                  <div class="mt-1 text-[11px] leading-relaxed text-[var(--el-text-color-secondary)]">
+                    ICP 通过后 30 日内到 beian.mps.gov.cn 办理；通过后填这里，页脚会自动加公安备案号与查询链接。
+                  </div>
                 </el-form-item>
                 <el-form-item label="建站日期">
                   <el-input v-model="form.startDate" placeholder="2024-01-01" />

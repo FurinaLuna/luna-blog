@@ -202,6 +202,11 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 - 安全边界：后台登录走限流（`api_login` 6r/m），JWT 鉴权 + 首登强改密；**不要再把主域名的 `/admin/` 放开**，如需更强防护可再加 IP 白名单或二次验证。
 - 进入方式：`https://myadmin.furinaluna.top/admin/`（或走隧道 `http://127.0.0.1:8080/admin/`）。
 
+### 0.12.2 备案信息展示（ICP / 公安联网备案）
+- ICP 号：后台「基础信息 → ICP 备案号」，页脚展示并链接 `beian.miit.gov.cn`。
+- 公安备案号：后台「基础信息 → 公安备案号」，格式如 `赣公网安备3607020200xxxx号`；页脚会自动补警徽图标 + 链接 `https://beian.mps.gov.cn/#/query/webSearch?code=<号码里的数字>`。留空则不显示。
+- 提示：ICP 通过后 30 日内到 `beian.mps.gov.cn` 办理公安联网备案，通过后把号码填进后台即可，无需发版。
+
 ### 0.13 HTTPS 常见故障排查
 - **公网 443 连不上、但服务器本机 `curl --resolve` 200**：先看 `sudo ufw status`（应含 443），再看腾讯云轻量控制台 →「防火墙」是否放行 TCP:443（云侧与 ufw 独立，只放行 80 会让 http 能访问、https 超时）。
 - **证书签发报 `Bind for 0.0.0.0:80 failed`**：`luna-blog-healthcheck-docker.timer` 每分钟会把停掉的 web 容器拉起，`https-cert.sh` 已内置「先 stop timer、再 stop 容器、EXIT 时恢复」，手工签发时也要照做。
