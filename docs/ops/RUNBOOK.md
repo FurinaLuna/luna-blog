@@ -196,6 +196,12 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 
 **「活起来」驱动**：模型自带动作只有 1 段且只驱动特效参数，身体/眼睛/呼吸由前端 `PetCompanion.vue` 每帧写参数实现——视线跟随（AngleX/Y、EyeBallX/Y）、自动眨眼（EyeLOpen/EyeROpen）、呼吸（ParamBreath）、点击随机表情（ParamExp_*）+ 一句台词。参数名来自模型 cdi3.json；若换模型缺少某参数，驱动会自动跳过（`getParameterIndex < 0`），不会报错。
 
+### 0.12.1 后台专用域名（myadmin.furinaluna.top）
+- 443 上多了一个 `server`（`docker/nginx.conf` 末尾）：只放行 `/admin/`、`/assets/`、`/api/`、`/uploads/`，其余路径一律 404；主域名的 `/admin/` 仍然只允许 127.0.0.1/内网（SSH 隧道继续可用）。
+- 证书 SAN 已包含 `myadmin.furinaluna.top`；`deploy/ops/https-cert.sh` 默认签发/续期都会带这三个域名（可用 `LUNA_CERT_DOMAINS` 覆盖）。
+- 安全边界：后台登录走限流（`api_login` 6r/m），JWT 鉴权 + 首登强改密；**不要再把主域名的 `/admin/` 放开**，如需更强防护可再加 IP 白名单或二次验证。
+- 进入方式：`https://myadmin.furinaluna.top/admin/`（或走隧道 `http://127.0.0.1:8080/admin/`）。
+
 ### 0.13 HTTPS 常见故障排查
 - **公网 443 连不上、但服务器本机 `curl --resolve` 200**：先看 `sudo ufw status`（应含 443），再看腾讯云轻量控制台 →「防火墙」是否放行 TCP:443（云侧与 ufw 独立，只放行 80 会让 http 能访问、https 超时）。
 - **证书签发报 `Bind for 0.0.0.0:80 failed`**：`luna-blog-healthcheck-docker.timer` 每分钟会把停掉的 web 容器拉起，`https-cert.sh` 已内置「先 stop timer、再 stop 容器、EXIT 时恢复」，手工签发时也要照做。
