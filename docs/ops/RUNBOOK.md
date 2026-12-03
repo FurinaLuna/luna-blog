@@ -207,6 +207,23 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 - 公安备案号：后台「基础信息 → 公安备案号」，格式如 `赣公网安备3607020200xxxx号`；页脚会自动补警徽图标 + 链接 `https://beian.mps.gov.cn/#/query/webSearch?code=<号码里的数字>`。留空则不显示。
 - 提示：ICP 通过后 30 日内到 `beian.mps.gov.cn` 办理公安联网备案，通过后把号码填进后台即可，无需发版。
 
+### 0.14 边缘入口 edge（博客与 FurinaIndex 解耦）
+
+从 2026-12 起，公网 80/443 不再由博客 web 容器直接占用，而是由一个独立的 **edge** 容器统一接管：
+
+| 域名 | 转发到 | 说明 |
+| --- | --- | --- |
+| `furinaluna.top` / `www` | `luna-blog-web:80` | 博客前台 |
+| `myadmin.furinaluna.top` | `luna-blog-web:80` | 后台（只开 /admin/、/api/） |
+| `cli.furinaluna.top` | `index-web:80` | FurinaIndex（独立 compose） |
+
+- edge 配置：宿主机 `/var/www/luna-blog/edge/nginx.conf`（仓库 `deploy/edge/nginx.conf`），改完 `docker exec luna-blog-edge-1 nginx -t && docker exec luna-blog-edge-1 nginx -s reload`。
+- 网络：`edge-net`（外部网络）。edge、`luna-blog-web`、`index-web` 接进来；两个站点的 api/db 各自私有网络，互不可见。
+- 解耦效果：`docker stop luna-blog-web-1` 时 `cli` 仍可访问；停掉 FurinaIndex 的容器也不影响博客。只有 edge 容器本身是共用的单点。
+- 证书续期改为纯 webroot（`deploy/ops/https-cert.sh`），不再停/启任何站点容器；续期后 reload edge 即可。
+- 博客后台的 SSH 隧道不变：`ssh -L 8080:127.0.0.1:8080 ubuntu@43.143.72.12` → `http://127.0.0.1:8080/admin/`。
+- 后台路径的 IP 白名单依赖 `X-Real-IP`：web 容器 nginx 已 `set_real_ip_from 172.16.0.0/12` 并 `real_ip_header X-Real-IP`，edge 会带上真实客户端 IP；新增代理层时记得同步这段配置。
+
 ### 0.13 HTTPS 常见故障排查
 - **公网 443 连不上、但服务器本机 `curl --resolve` 200**：先看 `sudo ufw status`（应含 443），再看腾讯云轻量控制台 →「防火墙」是否放行 TCP:443（云侧与 ufw 独立，只放行 80 会让 http 能访问、https 超时）。
 - **证书签发报 `Bind for 0.0.0.0:80 failed`**：`luna-blog-healthcheck-docker.timer` 每分钟会把停掉的 web 容器拉起，`https-cert.sh` 已内置「先 stop timer、再 stop 容器、EXIT 时恢复」，手工签发时也要照做。

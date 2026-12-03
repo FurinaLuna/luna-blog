@@ -44,9 +44,8 @@ COPY --from=builder /src/blog-admin/dist /usr/share/nginx/html/admin
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/nginx-site.conf /etc/nginx/snippets/luna-site.conf
 COPY docker/nginx-headers.conf /etc/nginx/snippets/luna-headers.conf
-COPY docker/nginx-cli.conf /etc/nginx/conf.d/cli.conf
 
-EXPOSE 80 443
+EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1/robots.txt >/dev/null 2>&1 || exit 1
