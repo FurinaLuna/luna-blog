@@ -44,6 +44,7 @@ COPY --from=builder /src/blog-admin/dist /usr/share/nginx/html/admin
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/nginx-site.conf /etc/nginx/snippets/luna-site.conf
 COPY docker/nginx-headers.conf /etc/nginx/snippets/luna-headers.conf
+COPY docker/nginx-cli.conf /etc/nginx/conf.d/cli.conf
 
 EXPOSE 80 443
 
