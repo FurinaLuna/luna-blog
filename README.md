@@ -13,7 +13,7 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-blue" />
 </p>
 
-**在线** <https://furinaluna.top> · **后台** <https://myadmin.furinaluna.top/admin/> · **运维手册** [docs/ops/RUNBOOK.md](docs/ops/RUNBOOK.md)
+**在线** <https://furinaluna.top> · **运维手册** [docs/ops/RUNBOOK.md](docs/ops/RUNBOOK.md)
 
 ![首页](docs/screenshots/home-hero.png)
 
