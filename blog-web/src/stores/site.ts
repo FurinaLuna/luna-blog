@@ -8,6 +8,19 @@ import type { Category, SiteConfig, SiteStats, SocialLink, Tag } from '@/api/typ
  * 站点级数据：配置、统计、分类、标签。
  * 静默加载——后端未启动时页面应优雅降级，而不是弹一堆错误。
  */
+
+/**
+ * 外链统一补协议：后台可能只填 "example.com"，直接塞进 href 会被当成站内相对路径。
+ * 只允许 http/https/mailto/tel 等安全协议，javascript:/data: 一律丢弃。
+ */
+export function normalizeExternalUrl(raw: string): string {
+  const url = (raw ?? '').trim()
+  if (!url) return ''
+  if (/^(javascript|data|vbscript):/i.test(url)) return ''
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url
+  return `https://${url.replace(/^\/+/, '')}`
+}
+
 export const useSiteStore = defineStore('site', () => {
   const config = ref<SiteConfig | null>(null)
   const stats = ref<SiteStats | null>(null)
@@ -24,7 +37,11 @@ export const useSiteStore = defineStore('site', () => {
   const announcement = computed(() => config.value?.announcement || '')
   const socialLinks = computed(() => config.value?.socialLinks ?? [])
   /** 导航栏「关于」右侧的自定义外链，后台可增删 */
-  const navLinks = computed(() => (config.value?.navLinks ?? []).filter((link) => link.label && link.url))
+  const navLinks = computed(() =>
+    (config.value?.navLinks ?? [])
+      .map((link) => ({ ...link, url: normalizeExternalUrl(link.url) }))
+      .filter((link) => link.label && link.url),
+  )
   const commentNeedReview = computed(() => config.value?.commentNeedReview ?? true)
   /** 留言是否需要审核通过后展示（缺省开启） */
   const messageNeedReview = computed(() => config.value?.messageNeedReview ?? true)

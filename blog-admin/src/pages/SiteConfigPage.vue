@@ -100,7 +100,7 @@ const EMPTY_PAGE_POSITIONS: Record<string, number> = Object.fromEntries(
 )
 
 const METING_API_PLACEHOLDER = 'https://api.injahow.cn/meting/'
-const NAV_URL_PLACEHOLDER = 'https://example.com'
+const NAV_URL_PLACEHOLDER = 'https://example.com（可省略 https://）'
 
 const form = reactive<SiteConfig>({
   siteName: '',
@@ -401,9 +401,18 @@ function removeNavLink(index: number): void {
   form.navLinks.splice(index, 1)
 }
 
+/** 外链补协议：只填 example.com 时自动补 https://，避免前台把它当站内路径 */
+function normalizeExternalUrl(raw: string): string {
+  const url = (raw ?? '').trim()
+  if (!url) return ''
+  if (/^(javascript|data|vbscript):/i.test(url)) return ''
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url
+  return `https://${url.replace(/^\/+/, '')}`
+}
+
 function normalizeNavLinks(): NavLinkItem[] {
   return form.navLinks
-    .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
+    .map((link) => ({ label: link.label.trim(), url: normalizeExternalUrl(link.url) }))
     .filter((link) => link.label && link.url)
 }
 
