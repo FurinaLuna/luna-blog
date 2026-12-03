@@ -196,6 +196,12 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 
 **「活起来」驱动**：模型自带动作只有 1 段且只驱动特效参数，身体/眼睛/呼吸由前端 `PetCompanion.vue` 每帧写参数实现——视线跟随（AngleX/Y、EyeBallX/Y）、自动眨眼（EyeLOpen/EyeROpen）、呼吸（ParamBreath）、点击随机表情（ParamExp_*）+ 一句台词。参数名来自模型 cdi3.json；若换模型缺少某参数，驱动会自动跳过（`getParameterIndex < 0`），不会报错。
 
+### 0.13 HTTPS 常见故障排查
+- **公网 443 连不上、但服务器本机 `curl --resolve` 200**：先看 `sudo ufw status`（应含 443），再看腾讯云轻量控制台 →「防火墙」是否放行 TCP:443（云侧与 ufw 独立，只放行 80 会让 http 能访问、https 超时）。
+- **证书签发报 `Bind for 0.0.0.0:80 failed`**：`luna-blog-healthcheck-docker.timer` 每分钟会把停掉的 web 容器拉起，`https-cert.sh` 已内置「先 stop timer、再 stop 容器、EXIT 时恢复」，手工签发时也要照做。
+- **QQ 音乐在 https 下不播**：QQ 直链是 http，会被混合内容拦截；前端已自动改走 `/api/music/stream?url=...`（白名单主机 + Range 透传），排查时直接 `curl -I "https://furinaluna.top/api/music/stream?url=<编码后的 http 直链>"` 看是否 200/audio。
+- 后台仍只走隧道：`ssh -L 8080:127.0.0.1:8080 ubuntu@43.143.72.12` → `http://127.0.0.1:8080/admin/`（HTTPS 上线后这条不变）。
+
 ### 0.12 HTTPS（furinaluna.top）
 
 - 域名：`furinaluna.top` / `www.furinaluna.top`（A 记录指向 `43.143.72.12`，DNSPod）。

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  🌐 <a href="http://43.143.72.12"><b>在线预览</b></a>（HTTP · 域名备案中）
+  🌐 <a href="https://furinaluna.top"><b>在线预览</b></a>（HTTPS · 赣ICP备2026033390号-1）
   &nbsp;|&nbsp; 📖 <a href="docs/DESIGN.md">设计文档</a>
   &nbsp;|&nbsp; 🚀 <a href="docs/ops/RUNBOOK.md">运维手册</a>
   &nbsp;|&nbsp; 🧩 <a href="docs/API.md">接口文档</a>

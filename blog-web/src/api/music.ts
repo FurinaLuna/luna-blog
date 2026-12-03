@@ -36,6 +36,16 @@ interface MetingItem {
  * @param playlistId 歌单 id（后台可填）
  * @param apiBase Meting 接口地址，默认公益实例，可在后台改
  */
+/**
+ * HTTPS 页面里，http 音源会被浏览器按混合内容拦掉（QQ 音乐的直链就是 http）。
+ * 这种地址改走本站 /api/music/stream 代理；https 音源保持直连，少一层转发。
+ */
+function playableUrl(url: string): string {
+  if (typeof window === 'undefined') return url
+  if (window.location.protocol !== 'https:' || !/^http:\/\//i.test(url)) return url
+  return `/api/music/stream?url=${encodeURIComponent(url)}`
+}
+
 export async function getPlaylistTracks(
   server: MusicServer,
   playlistId: string,
@@ -58,7 +68,7 @@ export async function getPlaylistTracks(
         artist: item.artist || '未知歌手',
         album: '',
         cover: item.pic || '',
-        url: item.url as string,
+        url: playableUrl(item.url as string),
       }))
   } catch {
     return []
