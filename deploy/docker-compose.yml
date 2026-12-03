@@ -77,11 +77,15 @@ services:
     image: ${WEB_IMAGE:-luna-blog-web:local}
     restart: unless-stopped
     ports:
-      # Public 80 + admin tunnel on 127.0.0.1:8080 (localhost only)
+      # Public 80 (ACME + redirect) / 443 (site) + admin tunnel on 127.0.0.1:8080
       - "80:80"
+      - "443:443"
       - "127.0.0.1:8080:80"
     volumes:
       - ${UPLOAD_HOST_DIR:-/var/www/luna-blog/data/uploads}:/data/uploads:ro
+      # Let's Encrypt certs + ACME webroot (issued by deploy/ops/https-cert.sh)
+      - ${LETSENCRYPT_DIR:-/var/www/luna-blog/secrets/letsencrypt}:/etc/letsencrypt:ro
+      - ${CERTBOT_WEBROOT:-/var/www/luna-blog/data/certbot}:/var/www/certbot:ro
     depends_on:
       - api
     logging:

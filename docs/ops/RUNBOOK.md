@@ -196,6 +196,17 @@ curl -s  http://<域名或IP>/robots.txt | head -20
 
 **「活起来」驱动**：模型自带动作只有 1 段且只驱动特效参数，身体/眼睛/呼吸由前端 `PetCompanion.vue` 每帧写参数实现——视线跟随（AngleX/Y、EyeBallX/Y）、自动眨眼（EyeLOpen/EyeROpen）、呼吸（ParamBreath）、点击随机表情（ParamExp_*）+ 一句台词。参数名来自模型 cdi3.json；若换模型缺少某参数，驱动会自动跳过（`getParameterIndex < 0`），不会报错。
 
+### 0.12 HTTPS（furinaluna.top）
+
+- 域名：`furinaluna.top` / `www.furinaluna.top`（A 记录指向 `43.143.72.12`，DNSPod）。
+- 证书：Let's Encrypt，落在宿主机 `/var/www/luna-blog/secrets/letsencrypt`，compose 只读挂进 web 容器 `/etc/letsencrypt`。
+- 端口分工（`docker/nginx.conf`）：80 = ACME 挑战 + 301 跳 HTTPS；443 = 正式站点（规则在 `docker/nginx-site.conf`，80 与 443 共用）。
+- 签发/续期：`sudo bash /var/www/luna-blog/src/deploy/ops/https-cert.sh`（首次 standalone，会短暂停 web 容器并暂停健康检查 timer；有证书后走 webroot 续期，不中断）。
+- 自动续期：`luna-blog-certbot.timer`（每日 04:10 + 30m 随机延迟）。
+- 换绑/新增域名：改 `docker/nginx.conf` 的 `server_name` 与证书路径 → 重新签发 → `git push` 重新构建 web 镜像。
+- 环境变量：`api.env` 的 `SITE_URL=https://furinaluna.top`、`CORS_ORIGINS=https://furinaluna.top,https://www.furinaluna.top,http://43.143.72.12`；改完 `docker compose up -d api`。
+- 自查：`curl -I http://furinaluna.top` 应 301；`curl -I https://furinaluna.top` 应 200 且带 `strict-transport-security`；`curl -s https://furinaluna.top/api/health` 应 `"code":0`。
+
 ## 1. 架构与路径总览
 
 ### 1.1 请求链路
