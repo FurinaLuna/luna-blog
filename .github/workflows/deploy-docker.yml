@@ -11,7 +11,9 @@ on:
       - 'blog-server/**'
       - 'docker/**'
       - 'deploy/docker-compose.yml'
-      - 'deploy/ops/docker-release.sh'
+      - 'deploy/ops/**'
+      - 'deploy/edge/**'
+      - 'deploy/systemd/**'
       - '.github/workflows/deploy-docker.yml'
   workflow_dispatch:
 
@@ -114,10 +116,30 @@ jobs:
           EOF
           chmod 600 ~/.ssh/config
 
-      - name: Sync release script
+      - name: Sync ops scripts
         run: |
-          scp deploy/ops/docker-release.sh luna:/tmp/docker-release.sh
-          ssh luna "sudo -n install -d -m 755 ${REMOTE_ROOT}/src/deploy/ops && sudo -n install -m 755 /tmp/docker-release.sh ${REMOTE_ROOT}/src/deploy/ops/docker-release.sh"
+          set -euo pipefail
+          ssh luna "rm -rf /tmp/luna-ops && mkdir -p /tmp/luna-ops"
+          scp deploy/ops/*.sh luna:/tmp/luna-ops/
+          ssh luna "sudo -n install -d -m 755 ${REMOTE_ROOT}/src/deploy/ops && for f in /tmp/luna-ops/*.sh; do sudo -n install -m 755 \"\$f\" ${REMOTE_ROOT}/src/deploy/ops/; done && sudo -n install -d -m 755 ${REMOTE_ROOT}/edge && rm -rf /tmp/luna-ops"
+
+      - name: Sync systemd units
+        run: |
+          set -euo pipefail
+          ssh luna "rm -rf /tmp/luna-systemd && mkdir -p /tmp/luna-systemd"
+          scp deploy/systemd/* luna:/tmp/luna-systemd/
+          ssh luna "sudo -n install -m 644 /tmp/luna-systemd/* /etc/systemd/system/ && sudo -n systemctl daemon-reload && rm -rf /tmp/luna-systemd"
+
+      - name: Sync edge config
+        run: |
+          set -euo pipefail
+          scp deploy/edge/nginx.conf luna:/tmp/luna-edge.conf
+          ssh luna "if sudo -n docker inspect luna-blog-edge-1 >/dev/null 2>&1; then \
+            sudo -n docker cp /tmp/luna-edge.conf luna-blog-edge-1:/tmp/luna-edge.conf && \
+            sudo -n docker exec luna-blog-edge-1 nginx -t -c /tmp/luna-edge.conf && \
+            sudo -n install -m 644 /tmp/luna-edge.conf ${REMOTE_ROOT}/edge/nginx.conf && \
+            sudo -n docker exec luna-blog-edge-1 nginx -s reload && echo 'edge config synced'; \
+          else echo 'edge container not running, skip'; fi; rm -f /tmp/luna-edge.conf"
 
       - name: Deploy tag
         env:
