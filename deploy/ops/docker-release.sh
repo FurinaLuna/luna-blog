@@ -19,7 +19,8 @@ set -euo pipefail
 APP_ROOT="${APP_ROOT:-/var/www/luna-blog}"
 TAG="${1:-}"
 REGISTRY_OWNER="${REGISTRY_OWNER:-furinaluna}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1/api/health}"
+# 解耦后公网 80 由 edge 接管（会 301 到 https），健康检查走 web 容器的隧道端口
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/api/health}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-60}"
 
 if [[ -z "$TAG" ]]; then
