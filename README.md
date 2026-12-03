@@ -218,7 +218,9 @@ curl -fsS http://127.0.0.1/api/health
 - [x] 站点配置化（横幅、资料卡、社交、音乐、欢迎语、登录页背景）
 - [x] Docker Compose 部署 + GitHub Actions 自动发布
 - [x] SEO / GEO：结构化数据、Sitemap、llms.txt、Markdown 直出、移动端适配
-- [ ] 域名备案后启用 HTTPS（证书 + 301 + `SITE_URL`）
+- [x] 域名与备案：`furinaluna.top` + ICP 备案（赣ICP备2026033390号-1）
+- [x] HTTPS：Let's Encrypt 证书（自动续期）+ 全站 301 + HSTS
+- [ ] 公安联网备案（ICP 下发后 30 日内）并在页脚补充公安备案号
 - [ ] 图片 CDN / 对象存储（当前本地磁盘）
 - [ ] 全文检索（当前为标题/摘要 LIKE 搜索）
 
