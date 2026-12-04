@@ -181,6 +181,15 @@ journalctl -u luna-blog-healthcheck-docker -n 50   # timer 输出
 sudo docker exec luna-blog-db-1 sh -c 'mysqladmin -uroot -p"$MYSQL_ROOT_PASSWORD" status'
 ```
 
+- 容器日志已做轮转：`deploy/docker-compose.yml` 里四个服务都配了 `json-file` + `max-size: 10m` + `max-file: 3`（每个容器最多约 30MB，超出自动丢弃最旧的）。要改直接改 compose 再 `up -d`。
+- edge 访问日志格式：`IP - host [时间] "方法 路径 HTTP/2.0" 状态码 字节数 "-" "UA"`，三个站点靠 host 列区分；容器重建后旧日志不保留。
+
+- 后台「访客日志」页（`/admin/visitor-log`）读的是 `visit` 表，不依赖 nginx 日志：
+  - 每次前端路由切换 `POST /api/visit` 写一行（`ip_hash` = `sha256(JWT_SECRET|IP)` 前 64 位、`path`、`user_agent`、`referer`）。
+  - 页面展示：总量 / 今日 PV·UV、近 N 天趋势（PV 柱 + UV 点）、近 7 天热门路径、最近访问分页（可按路径筛选）。
+  - 接口：`GET /api/admin/visits?days=14&limit=20&offset=0&keyword=/article`（需管理员 token；只有 `myadmin` 域名或隧道可达）。
+  - 保留期由 `api.env` 的 `VISIT_RETENTION_DAYS` 控制（当前 3650 天），过期记录每天最多清理一次。
+
 - 磁盘/内存巡检：
 
 ```bash

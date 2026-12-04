@@ -122,6 +122,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '通知中心', group: '站点' },
       },
       {
+        path: 'visitor-log',
+        name: 'VisitorLog',
+        component: () => import('@/pages/VisitorLogPage.vue'),
+        meta: { title: '访客日志', group: '站点' },
+      },
+      {
         path: 'profile',
         name: 'Profile',
         component: () => import('@/pages/ProfilePage.vue'),

@@ -17,6 +17,7 @@ import {
   PriceTag,
   Setting,
   User,
+  View,
 } from '@element-plus/icons-vue'
 import logoIcon from '@/assets/login/avatar.svg'
 
@@ -42,6 +43,7 @@ const menus: MenuItem[] = [
   { name: 'Messages', label: '留言管理', path: '/messages', icon: Message },
   { name: 'FriendLinks', label: '友情链接', path: '/friend-links', icon: Connection },
   { name: 'SiteConfig', label: '站点配置', path: '/site-config', icon: Setting },
+  { name: 'VisitorLog', label: '访客日志', path: '/visitor-log', icon: View },
   { name: 'Notifications', label: '通知中心', path: '/notifications', icon: Bell },
   { name: 'Profile', label: '个人中心', path: '/profile', icon: User },
 ]
