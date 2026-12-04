@@ -14,6 +14,19 @@ const TOP_PATH_DAYS = 7
 const TOP_PATH_SIZE = 8
 
 /**
+ * 把 URL 编码的路径还原成可读形式（中文标签页等）；解析失败时保留原文。
+ * @param {string} value
+ */
+function decodePath(value) {
+  const path = String(value ?? '') || '/'
+  try {
+    return decodeURI(path)
+  } catch {
+    return path
+  }
+}
+
+/**
  * 把 UA 粗粒度解析成可读文案（不引入依赖，够用即可）。
  * @param {string} ua
  */
@@ -68,7 +81,7 @@ export async function listRecentVisits({ limit = DEFAULT_LIMIT, offset = 0, keyw
       return {
         id: Number(data.id),
         time: dayjs(data.createdAt).format('YYYY-MM-DD HH:mm:ss'),
-        path: data.path || '/',
+        path: decodePath(data.path),
         referer: data.referer || '',
         visitor: String(data.ipHash ?? '').slice(0, 12),
         device: describeUserAgent(data.userAgent),
@@ -139,7 +152,7 @@ export async function loadVisitOverview(days = DEFAULT_DAYS) {
       todayUv: Number(totalRow.todayUv ?? 0),
     },
     daily,
-    topPaths: topPathRows.map((row) => ({ path: row.path || '/', count: Number(row.count ?? 0) })),
+    topPaths: topPathRows.map((row) => ({ path: decodePath(row.path), count: Number(row.count ?? 0) })),
   }
 }
 
