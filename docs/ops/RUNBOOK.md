@@ -142,6 +142,7 @@ sudo bash /var/www/luna-blog/src/deploy/ops/https-cert.sh --renew  # 仅续期�
 ## 4. 备份与恢复
 
 - 每日 03:30：`backup-docker.sh` → `backups/db-<时间>.sql.gz`、`uploads-<时间>.tar.gz`、`SHA256SUMS`；保留 7 天 + 4 周。
+- uploads 目录自上次备份后没有新文件时，脚本用**硬链接**复用上一份 `uploads-*.tar.gz`（`ls -l` 里 links=2），不再每次重打 ~300MB；`SHA256SUMS` 仍逐份记录。
 - 手动：
 
 ```bash
@@ -241,11 +242,26 @@ sudo docker image prune -af --filter 'until=168h'   # 清理一周前的旧镜�
 | --- | --- |
 | `docker-release.sh <tag>` | 切换镜像 tag（拉取 → up → 健康检查 → 失败回滚） |
 | `docker-deploy.sh [--no-build]` | 服务器本地构建并启动整套服务 |
-| `backup-docker.sh` | 备份 MySQL + uploads + SHA256SUMS |
+| `server-build.sh <tag>` | CI 实际调用：解包 → 先切源码 → 构建 → 校验镜像配置 → 切换 → 健康检查 → 失败回滚 |
+| `backup-docker.sh` | 备份 MySQL + uploads + SHA256SUMS（uploads 未变时硬链接复用） |
+| `docker-prune.sh` | 回收 7 天未用的镜像/构建缓存/停止容器（周日 04:30 的 timer 调用） |
 | `healthcheck-docker.sh` | timer 每分钟探活，失败重建 api/web |
 | `https-cert.sh [--renew]` | 签发 / 续期证书（webroot），reload edge |
 
+定时任务（`systemctl list-timers 'luna-*'`）：
+
+| timer | 频率 | 作用 |
+| --- | --- | --- |
+| `luna-blog-healthcheck-docker.timer` | 每分钟 | api/web 探活与自愈 |
+| `luna-blog-backup-docker.timer` | 每日 03:30 | MySQL + uploads 备份与清理 |
+| `luna-blog-certbot.timer` | 每日 04:10 | 证书续期 |
+| `luna-blog-docker-prune.timer` | 每周日 04:30 | Docker 空间回收 |
+| `luna-index-autodeploy.timer` | 每 2 分钟 | FurinaIndex 跟随 origin/main 自动发布 |
+
 FurinaIndex：`index-src/deploy/ops/deploy-index.sh`（拉代码 → 构建 → 启动 → 探活）。
+
+- **部署通知（可选）**：把兼容 webhook 的 URL 写进 `/var/www/luna-blog/secrets/signal-webhook`（首行，600 权限），`autodeploy-index.sh` 成功/失败后会用 `{"message": "..."}` POST 一条；没配置就静默跳过。
+- **服务器上源码包构建的坑**：compose 的 build context 是 `./src`，所以必须先 `mv src.new src` 再 `docker build`；`server-build.sh` 已按此顺序并额外校验镜像内的 nginx 配置，改脚本时不要调换顺序。
 
 ---
 
@@ -256,3 +272,4 @@ FurinaIndex：`index-src/deploy/ops/deploy-index.sh`（拉代码 → 构建 → 
 | 2026-11-26 | 首次部署（宿主机 nginx + systemd，已废弃） |
 | 2026-11-27 | 迁移 Docker Compose；GHCR + Actions 自动发布 |
 | 2026-12-03 | 启用 HTTPS；新增 edge 入口与 `myadmin`/`cli` 域名；FurinaIndex 独立库与容器 |
+| 2026-12-10 | SPA 未知路径返回真 404；发布流水线改为服务器本地构建并修正「旧代码打新 tag」的顺序 bug；后台 Element Plus 按需引入 + 上传图片压缩 + PV 5 分钟去重；Docker 周清理与备份硬链接 |
