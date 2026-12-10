@@ -73,7 +73,9 @@ jobs:
           set -euo pipefail
           ssh luna "rm -rf /tmp/luna-systemd && mkdir -p /tmp/luna-systemd"
           scp deploy/systemd/* luna:/tmp/luna-systemd/
-          ssh luna "sudo -n install -m 644 /tmp/luna-systemd/* /etc/systemd/system/ && sudo -n systemctl daemon-reload && rm -rf /tmp/luna-systemd"
+          ssh luna "sudo -n install -m 644 /tmp/luna-systemd/* /etc/systemd/system/ && sudo -n systemctl daemon-reload && \
+            sudo -n systemctl enable luna-blog-healthcheck-docker.timer luna-blog-backup-docker.timer luna-blog-certbot.timer luna-blog-docker-prune.timer >/dev/null 2>&1 && \
+            sudo -n systemctl start luna-blog-docker-prune.timer >/dev/null 2>&1 || true; rm -rf /tmp/luna-systemd"
 
       - name: Sync edge config
         run: |

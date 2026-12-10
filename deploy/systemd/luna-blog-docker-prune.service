@@ -1,0 +1,8 @@
+﻿[Unit]
+Description=Reclaim Docker disk space (images, build cache older than 7 days)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/var/www/luna-blog/src/deploy/ops/docker-prune.sh

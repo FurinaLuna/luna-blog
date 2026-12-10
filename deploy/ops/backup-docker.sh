@@ -133,10 +133,19 @@ rm -f "$BACKUP_DIR/.mysqldump.err"
 gzip -t "$DB_PARTIAL" || die "database backup failed gzip test"
 mv "$DB_PARTIAL" "$DB_FILE"
 
-log "tar uploads -> $UPLOADS_FILE"
-tar czf "$UPLOADS_PARTIAL" -C "$(dirname "$UPLOAD_DIR")" "$(basename "$UPLOAD_DIR")"
-[[ -s "$UPLOADS_PARTIAL" ]] || die "uploads backup is empty"
-mv "$UPLOADS_PARTIAL" "$UPLOADS_FILE"
+# Uploads rarely change between nightly runs: when nothing is newer than the last
+# snapshot, hardlink it under the new timestamp instead of re-taring ~300MB.
+LAST_UPLOADS="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'uploads-*.tar.gz' ! -name '*-weekly.tar.gz' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)"
+if [[ -n "$LAST_UPLOADS" ]] && ! find "$UPLOAD_DIR" -type f -newer "$LAST_UPLOADS" -print -quit | grep -q .; then
+  ln -f "$LAST_UPLOADS" "$UPLOADS_PARTIAL"
+  mv "$UPLOADS_PARTIAL" "$UPLOADS_FILE"
+  log "uploads unchanged since $(basename "$LAST_UPLOADS"), hardlinked (no extra disk)"
+else
+  log "tar uploads -> $UPLOADS_FILE"
+  tar czf "$UPLOADS_PARTIAL" -C "$(dirname "$UPLOAD_DIR")" "$(basename "$UPLOAD_DIR")"
+  [[ -s "$UPLOADS_PARTIAL" ]] || die "uploads backup is empty"
+  mv "$UPLOADS_PARTIAL" "$UPLOADS_FILE"
+fi
 
 (
   cd "$BACKUP_DIR"

@@ -1,0 +1,12 @@
+﻿[Unit]
+Description=Weekly Docker disk space reclaim
+Requires=luna-blog-docker-prune.service
+
+[Timer]
+OnCalendar=Sun 04:30
+RandomizedDelaySec=600
+Persistent=true
+Unit=luna-blog-docker-prune.service
+
+[Install]
+WantedBy=timers.target
