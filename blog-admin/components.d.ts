@@ -55,12 +55,12 @@ declare module 'vue' {
     ElTag: typeof import('element-plus/es')['ElTag']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElUpload: typeof import('element-plus/es')['ElUpload']
-    EmptyState: typeof import('./components/EmptyState.vue')['default']
-    ImageUpload: typeof import('./components/ImageUpload.vue')['default']
-    PageHeader: typeof import('./components/PageHeader.vue')['default']
+    EmptyState: typeof import('./src/components/EmptyState.vue')['default']
+    ImageUpload: typeof import('./src/components/ImageUpload.vue')['default']
+    PageHeader: typeof import('./src/components/PageHeader.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    StatusTag: typeof import('./components/StatusTag.vue')['default']
+    StatusTag: typeof import('./src/components/StatusTag.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']

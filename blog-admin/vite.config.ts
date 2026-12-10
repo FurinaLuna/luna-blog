@@ -12,7 +12,7 @@ export default defineConfig({
     // Element Plus 按需注册：模板里的 <el-*> 与 v-loading 指令在构建时自动引入，不再整包注册
     Components({
       resolvers: [ElementPlusResolver({ importStyle: false })],
-      dts: 'src/components.d.ts',
+      // 不生成 components.d.ts：EP 的 Table 会把 row 推断成 Record<PropertyKey, any>，与各页面的分页类型冲突（TS2345）
     }),
   ],
   resolve: {
