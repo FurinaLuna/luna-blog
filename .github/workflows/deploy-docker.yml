@@ -1,7 +1,11 @@
 name: deploy-docker
 
-# Build the api + web images, publish them to GHCR, then switch the server-side
-# Docker Compose stack to the new tag (atomic, health-checked).
+# 部署流水线：CI 只负责「打包 + 上传 + 触发」，构建发生在服务器本地。
+#
+# 为什么不再走 GHCR：
+#   服务器到 ghcr.io 的拉取会偶发 `denied` / 卡住 20 分钟以上，导致发布红叉；
+#   改为 CI 把 `git archive` 的源码包 scp 上去，服务器 docker build 后原子切换。
+#   链路只依赖 SSH 一条，构建失败自动回滚（见 deploy/ops/server-build.sh）。
 on:
   push:
     branches: [main]
@@ -23,7 +27,6 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 env:
   SSH_HOST: ${{ secrets.LUNA_SSH_HOST }}
@@ -32,73 +35,15 @@ env:
   REMOTE_ROOT: /var/www/luna-blog
 
 jobs:
-  build:
-    name: build & push images
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.meta.outputs.tag }}
-      api_image: ${{ steps.meta.outputs.api_image }}
-      web_image: ${{ steps.meta.outputs.web_image }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Compute image tag
-        id: meta
-        run: |
-          tag="$(date -u +%Y%m%d-%H%M)-${GITHUB_RUN_NUMBER}"
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "api_image=ghcr.io/${owner}/luna-blog-api" >> "$GITHUB_OUTPUT"
-          echo "web_image=ghcr.io/${owner}/luna-blog-web" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build & push api
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/api.Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.api_image }}:${{ steps.meta.outputs.tag }}
-            ${{ steps.meta.outputs.api_image }}:latest
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-
-      - name: Build & push web
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/web.Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.web_image }}:${{ steps.meta.outputs.tag }}
-            ${{ steps.meta.outputs.web_image }}:latest
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-
-      - name: Summary
-        run: |
-          {
-            echo "### Docker images pushed"
-            echo ""
-            echo "- api: \`${{ steps.meta.outputs.api_image }}:${{ steps.meta.outputs.tag }}\`"
-            echo "- web: \`${{ steps.meta.outputs.web_image }}:${{ steps.meta.outputs.tag }}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   deploy:
     name: release on server
-    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Compute tag
+        id: meta
+        run: echo "tag=$(date -u +%Y%m%d-%H%M)-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: Prepare SSH
         run: |
@@ -141,25 +86,30 @@ jobs:
             sudo -n docker exec luna-blog-edge-1 nginx -s reload && echo 'edge config synced'; \
           else echo 'edge container not running, skip'; fi; rm -f /tmp/luna-edge.conf"
 
-      - name: Deploy tag
-        env:
-          TAG: ${{ needs.build.outputs.tag }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
+      - name: Upload source bundle
         run: |
           set -euo pipefail
-          printf '%s' "$GH_TOKEN" | ssh luna "sudo -n docker login ghcr.io -u '$ACTOR' --password-stdin"
-          ssh luna "sudo -n bash ${REMOTE_ROOT}/src/deploy/ops/docker-release.sh '$TAG'"
-          ssh luna "cd ${REMOTE_ROOT} && sudo -n docker compose --env-file compose.env --env-file images.env ps"
+          git archive --format=tar.gz HEAD -o /tmp/luna-src.tar.gz
+          ls -lh /tmp/luna-src.tar.gz
+          scp /tmp/luna-src.tar.gz luna:/tmp/luna-src.tar.gz
+
+      - name: Build & switch on server
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ssh luna "sudo -n bash ${REMOTE_ROOT}/src/deploy/ops/server-build.sh '${TAG}'"
+          ssh luna "cd ${REMOTE_ROOT} && cat images.env && sudo -n docker compose --env-file compose.env --env-file images.env ps"
 
       - name: Summary
         if: always()
         env:
-          TAG: ${{ needs.build.outputs.tag }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           {
-            echo "### Docker release"
+            echo "### Release"
             echo ""
             echo "- tag: \`${TAG}\`"
-            echo "- stack: ${REMOTE_ROOT} (compose: db + api + web)"
+            echo "- mode: build on server (no GHCR)"
+            echo "- rollback: server-build.sh 失败时自动回滚上一版"
           } >> "$GITHUB_STEP_SUMMARY"
