@@ -11,6 +11,12 @@ const RETENTION_DAYS = config.visit.retentionDays
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** 同一访客 5 分钟内重复访问同一路径只记一次（防刷新/脚本刷 PV） */
+const DEDUPE_WINDOW_MS = 5 * 60 * 1000
+const DEDUPE_MAX_ENTRIES = 5000
+/** @type {Map<string, number>} */
+const recentVisits = new Map()
+
 /** @type {{ pv: number, uv: number, expiresAt: number } | null} */
 let statsCache = null
 let lastCleanupAt = 0
@@ -63,9 +69,26 @@ async function cleanupExpiredVisits() {
 
 /** 记一次页面浏览 */
 export async function recordVisit({ ip, path, userAgent, referer }) {
+  const ipHash = hashIp(ip)
+  const urlPath = clip(path, 255)
+  const now = Date.now()
+
+  // 5 分钟内同一访客 + 同一路径只记一次，避免刷新/脚本把 PV 刷虚
+  const dedupeKey = `${ipHash}|${urlPath}`
+  const lastSeen = recentVisits.get(dedupeKey)
+  if (lastSeen !== undefined && now - lastSeen < DEDUPE_WINDOW_MS) return
+  if (recentVisits.size >= DEDUPE_MAX_ENTRIES) {
+    const cutoff = now - DEDUPE_WINDOW_MS
+    for (const [key, ts] of recentVisits) {
+      if (ts < cutoff) recentVisits.delete(key)
+    }
+    if (recentVisits.size >= DEDUPE_MAX_ENTRIES) recentVisits.clear()
+  }
+  recentVisits.set(dedupeKey, now)
+
   await Visit.create({
-    ipHash: hashIp(ip),
-    path: clip(path, 255),
+    ipHash,
+    path: urlPath,
     userAgent: clip(userAgent, 255),
     referer: clip(referer, 255),
   })
