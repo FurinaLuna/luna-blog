@@ -11,11 +11,12 @@
 # 前置：源码包已上传到 /tmp/luna-src.tar.gz
 #
 # 行为：
-#   1. 记录当前 images.env，把源码解到 src.new 并切换
-#   2. 用新 tag 构建 api / web 并 up -d
-#   3. 等 api healthy + /api/health code=0 + web healthy
-#   4. 成功：写 images.env、清理旧镜像（每仓库保留最近 3 个）
-#   5. 失败：切回旧源码与旧镜像，退出码 1（CI 会红）
+#   1. 解包到 src.new，校验后**先切换 src**（compose 的 build context 是 ./src，
+#      必须先把新代码放到位再 build，否则会用旧代码打出新 tag 的镜像）
+#   2. 用新 tag 构建 api / web，校验镜像里确实是新 nginx 配置
+#   3. up -d 后等 api healthy + /api/health code=0 + web healthy
+#   4. 成功：写 images.env、清理旧镜像（每仓库保留最近 3 个）、删掉旧源码
+#   5. 失败：源码与镜像都切回上一版，退出码 1（CI 会红）
 # =============================================================================
 set -euo pipefail
 
@@ -42,7 +43,7 @@ log "previous: api=${PREV_API:-none} web=${PREV_WEB:-none}"
 NEW_API="luna-blog-api:${TAG}"
 NEW_WEB="luna-blog-web:${TAG}"
 
-# ---- 1. 准备源码 -----------------------------------------------------------
+# ---- 1. 准备并切换源码 -------------------------------------------------------
 rm -rf src.new
 mkdir -p src.new
 tar -xzf "$TAR" -C src.new
@@ -52,23 +53,39 @@ if [[ ! -f src.new/docker/web.Dockerfile ]]; then
   exit 2
 fi
 
-# ---- 2. 构建 ---------------------------------------------------------------
-log "build ${NEW_API} / ${NEW_WEB}"
-if ! API_IMAGE="$NEW_API" WEB_IMAGE="$NEW_WEB" docker compose \
-      --env-file compose.env --env-file images.env \
-      -f docker-compose.yml build api web 2>&1 | tail -5; then
-  log "FAIL: 镜像构建失败，保持旧版本不动"
-  rm -rf src.new
-  exit 1
-fi
+restore_source() {
+  if [[ -d src.prev ]]; then
+    rm -rf src
+    mv src.prev src
+  fi
+}
 
-# ---- 3. 切换 -----------------------------------------------------------------
 if [[ -d src ]]; then
   rm -rf src.prev
   mv src src.prev
 fi
 mv src.new src
+log "source switched to tag ${TAG}"
 
+# ---- 2. 构建（build context ./src 已是新代码）--------------------------------
+log "build ${NEW_API} / ${NEW_WEB}"
+if ! API_IMAGE="$NEW_API" WEB_IMAGE="$NEW_WEB" docker compose \
+      --env-file compose.env --env-file images.env \
+      -f docker-compose.yml build api web 2>&1 | tail -5; then
+  log "FAIL: 镜像构建失败，恢复旧源码，线上不动"
+  restore_source
+  exit 1
+fi
+
+# 防止「用旧代码打出新 tag」：镜像里的 nginx 配置必须包含本次新增的 map。
+if ! docker run --rm --entrypoint sh "$NEW_WEB" -c "grep -q 'luna_spa_ok' /etc/nginx/conf.d/default.conf" >/dev/null 2>&1; then
+  log "FAIL: 新 web 镜像里没有最新 nginx 配置（构建上下文可能未切换），回滚"
+  restore_source
+  exit 1
+fi
+log "image content verified"
+
+# ---- 3. 切换容器 -------------------------------------------------------------
 API_IMAGE="$NEW_API" WEB_IMAGE="$NEW_WEB" "${COMPOSE[@]}" up -d --no-deps api web >/dev/null
 log "containers recreated, waiting healthy"
 
@@ -99,15 +116,10 @@ if [[ "$ok" == "1" ]]; then
 fi
 
 log "FAIL: 健康检查未通过，回滚到上一版"
+restore_source
 if [[ -n "$PREV_API" && -n "$PREV_WEB" ]] \
     && docker image inspect "$PREV_API" >/dev/null 2>&1 \
     && docker image inspect "$PREV_WEB" >/dev/null 2>&1; then
-  if [[ -d src.prev ]]; then
-    rm -rf src.failed
-    mv src src.failed
-    mv src.prev src
-    rm -rf src.failed
-  fi
   API_IMAGE="$PREV_API" WEB_IMAGE="$PREV_WEB" "${COMPOSE[@]}" up -d --no-deps api web >/dev/null || true
   log "rolled back to api=${PREV_API} web=${PREV_WEB}"
 else
